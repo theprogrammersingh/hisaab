@@ -1,0 +1,107 @@
+// decide() for the offline brain: asks the Qwen3 worker and turns its <tool_call> blocks into calls.
+// Concept: the brain is swappable. Same Decision shape as Gemini, so the loop doesn't change.
+import { BrainError, type Brain, type Declaration, type Decision, type ToolCall, type Turn } from './types';
+
+export const OFFLINE_FAILED = "The offline model couldn't work that out. Try a simpler request or switch to Gemini.";
+
+type Pending = { resolve: (value: string) => void; reject: (error: Error) => void };
+let worker: Worker | null = null;
+let nextId = 1;
+const pending = new Map<number, Pending>();
+const progressListeners = new Set<(loaded: number, total: number) => void>();
+
+// The worker (and Transformers.js inside it) is created only when someone uses offline mode.
+function getWorker(): Worker {
+  if (worker) return worker;
+  worker = new Worker(new URL('./offline.worker.ts', import.meta.url), { type: 'module' });
+  worker.addEventListener('message', (event: MessageEvent) => {
+    const { type, id, text, message, loaded, total } = event.data;
+    if (type === 'progress') progressListeners.forEach((listener) => listener(loaded, total));
+    const request = pending.get(id);
+    if (!request) return;
+    pending.delete(id);
+    if (type === 'error') request.reject(new Error(message));
+    else request.resolve(text ?? '');
+  });
+  return worker;
+}
+
+function ask(message: object): Promise<string> {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    getWorker().postMessage({ ...message, id });
+  });
+}
+
+// Downloads the model the first time (with progress), or loads it from the browser cache after that.
+export async function loadOfflineModel(onProgress?: (loaded: number, total: number) => void): Promise<void> {
+  if (onProgress) progressListeners.add(onProgress);
+  try {
+    await ask({ type: 'load' });
+  } finally {
+    if (onProgress) progressListeners.delete(onProgress);
+  }
+}
+
+export async function removeOfflineModel(): Promise<void> {
+  worker?.terminate();
+  worker = null;
+  pending.clear();
+  await caches.delete('transformers-cache');
+}
+
+// Gemini-shaped turns → the chat messages Qwen's template expects.
+function toMessages(contents: Turn[], system: string) {
+  const messages: Record<string, unknown>[] = [{ role: 'system', content: system }];
+  for (const turn of contents) {
+    const parts = (turn.parts ?? []).filter((p) => !p.thought);
+    const text = parts.map((p) => p.text ?? '').join('');
+    const calls = parts.filter((p) => p.functionCall).map((p) => ({ type: 'function', function: { name: p.functionCall?.name, arguments: p.functionCall?.args ?? {} } }));
+    const results = parts.filter((p) => p.functionResponse);
+    if (results.length) {
+      results.forEach((p) => messages.push({ role: 'tool', content: JSON.stringify(p.functionResponse?.response ?? {}) }));
+    } else if (turn.role === 'model') {
+      messages.push({ role: 'assistant', content: text, ...(calls.length ? { tool_calls: calls } : {}) });
+    } else {
+      messages.push({ role: 'user', content: text });
+    }
+  }
+  return messages;
+}
+
+// Qwen writes calls as <tool_call>{"name": ..., "arguments": {...}}</tool_call>.
+export function parseOutput(raw: string): Decision {
+  const clean = raw.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  const calls: ToolCall[] = [];
+  for (const match of clean.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      const args = typeof parsed.arguments === 'string' ? JSON.parse(parsed.arguments) : parsed.arguments;
+      if (typeof parsed.name === 'string') calls.push({ name: parsed.name, args: args ?? {} });
+    } catch {
+      // Not valid JSON: skip it. If nothing usable is left we show the "couldn't work that out" message.
+    }
+  }
+  if (calls.length) {
+    return { kind: 'calls', calls, turn: { role: 'model', parts: calls.map((c) => ({ functionCall: { name: c.name, args: c.args } })) } };
+  }
+  if (!clean || clean.includes('<tool_call>')) throw new BrainError(OFFLINE_FAILED, 'offline');
+  return { kind: 'text', text: clean, turn: { role: 'model', parts: [{ text: clean }] } };
+}
+
+async function decide(contents: Turn[], declarations: Declaration[], system: string): Promise<Decision> {
+  const tools = declarations.map((d) => ({
+    type: 'function',
+    function: { name: d.name, description: d.description, parameters: d.parametersJsonSchema },
+  }));
+  try {
+    await loadOfflineModel();
+    return parseOutput(await ask({ type: 'generate', messages: toMessages(contents, system), tools }));
+  } catch (err) {
+    if (err instanceof BrainError) throw err;
+    throw new BrainError(`The offline model failed to run: ${err instanceof Error ? err.message : String(err)}`, 'offline');
+  }
+}
+
+export const offlineBrain: Brain = { id: 'offline', thinking: 'Thinking on your device…', decide };
