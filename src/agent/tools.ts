@@ -37,6 +37,16 @@ function deleteExpense(args: Args): ToolResult {
   return { ok: true, deleted: brief(deleted) };
 }
 
+function getSummary(args: Args): ToolResult {
+  const date = args.date ? String(args.date) : '';
+  if (date && !isDate(date)) return { error: 'date must be written as YYYY-MM-DD.' };
+  const list = store.getExpenses().filter((e) => !date || e.date === date);
+  const byCategory: Record<string, number> = {};
+  for (const e of list) byCategory[e.category] = (byCategory[e.category] ?? 0) + e.amount;
+  const total = list.reduce((sum, e) => sum + e.amount, 0);
+  return { period: date || 'all time', total, count: list.length, byCategory };
+}
+
 async function shareSummary(args: Args): Promise<ToolResult> {
   const text = String(args.text ?? '').trim();
   if (!text || text.length > 300) return { error: 'text must be between 1 and 300 characters.' };
@@ -60,6 +70,7 @@ export const tools: Record<string, Tool> = {
   listExpenses: { risky: false, run: listExpenses },
   deleteExpense: { risky: true, run: deleteExpense, preview: previewDelete },
   // 🛠 YOUR CHANGE GOES HERE: register the new tool's function so the app can run it.
+  getSummary: { risky: false, run: getSummary },
   shareSummary: { risky: true, run: shareSummary, preview: (args) => `Share this text: “${String(args.text ?? '')}”` },
 };
 

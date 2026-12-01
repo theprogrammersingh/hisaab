@@ -47,6 +47,20 @@ const deleteExpense: Declaration = {
   },
 };
 
+const getSummary: Declaration = {
+  name: 'getSummary',
+  description:
+    'Get the total spent, the number of expenses and the total for each category, worked out by the app. ' +
+    'Use it for any question about how much was spent, overall or in one category. ' +
+    'Never add up amounts yourself. Pass a date for one day only; leave it out for everything.',
+  parametersJsonSchema: {
+    type: 'object',
+    properties: {
+      date: { type: 'string', description: 'YYYY-MM-DD to summarise one day. Leave out for all expenses.' },
+    },
+  },
+};
+
 const shareSummary: Declaration = {
   name: 'shareSummary',
   description:
@@ -64,6 +78,7 @@ export const declarations: Declaration[] = [
   listExpenses,
   deleteExpense,
   // 🛠 YOUR CHANGE GOES HERE: declare a new tool above, then add it to this list.
+  getSummary,
   shareSummary,
 ];
 
