@@ -1,11 +1,12 @@
 # One function per kind of chat: adds, lists, totals, deletes, shares, small talk and switched-off tools.
 # Concept: an agent's skills are the cases it was taught, including when to ask and when to refuse.
 import catalog as C
-from chats import WEEKDAYS, nice, pool, resolve
+import phrasings as P
+from basics import WEEKDAYS, nice, pool, resolve
 
 # How often each kind appears. Adds are what people do most; deletes need two steps, so they get more.
-MIX = [('add', 34), ('add_two', 6), ('add_rule', 7), ('missing', 6), ('list', 8), ('summary', 11),
-       ('delete', 13), ('share', 6), ('chat', 8)]
+MIX = [('add', 32), ('add_two', 8), ('add_rule', 6), ('missing', 7), ('list', 8), ('summary', 11),
+       ('delete', 12), ('share', 6), ('chat', 10)]
 
 
 def when(ex):
@@ -18,18 +19,18 @@ def add_args(amount, cat, note, phrase):
 
 
 def phrasing(ex):
-    """A way of saying "I spent this", in English: the model reads and writes English only."""
-    template = ex.rng.choice(C.ADD_TEST if ex.test else C.ADD_TRAIN)
+    """A way of saying "I spent this", in English (the model reads and writes English only), and its style."""
+    style, template = ex.rng.choice(P.ADD_TEST if ex.test else P.ADD_TRAIN)
     if '{when}' not in template:
-        return template, None  # no date said, so none passed
+        return template, None, style  # no date said, so none passed
     said, phrase = when(ex)
-    return template.replace('{when}', said), phrase
+    return template.replace('{when}', said), phrase, style
 
 
 def add(ex, rule=None):
     _, said, note, cat, kind, amount = ex.item()
-    text, phrase = phrasing(ex)
-    ex.user(text.format(item=said, amt=ex.amount_text(amount)))
+    text, phrase, style = phrasing(ex)
+    ex.user(text.format(item=said, amt=ex.amount_text(amount)), style)
     if not ex.has('addExpense'):
         return ex.switched_off('add expenses')
     if rule and refused(ex, rule, kind, amount):
@@ -64,7 +65,8 @@ def refused(ex, rule, kind, amount):
 
 
 def add_rule(ex):
-    rule = ex.rng.choice(C.RULES)
+    # A weekday rule needs a prompt that says what day it is; some apps' prompts don't.
+    rule = ex.rng.choice(C.RULES if ex.weekday in ex.messages[0]['content'] else C.RULES[1:])
     ex.cap = nice(50 * ex.rate)
     # Half the weekday rules name today, so both outcomes are taught.
     day = ex.weekday if ex.rng.random() < 0.5 else ex.rng.choice(WEEKDAYS)
@@ -73,8 +75,10 @@ def add_rule(ex):
 
 def add_two(ex):
     (_, s1, n1, c1, _, a1), (_, s2, n2, c2, _, a2) = ex.item(), ex.item()
-    joiner = ex.rng.choice([' and ', ', ', ' + '])
-    ex.user(f'{s1} {ex.amount_text(a1)}{joiner}{s2} {ex.amount_text(a2)}')
+    joiner = ex.rng.choice([' and ', ', ', ' + ', ' & ', ' and also ', '; '])
+    first, second = (f'{s1} {ex.amount_text(a1)}', f'{s2} {ex.amount_text(a2)}') if ex.rng.random() < 0.6 else \
+        (f'{ex.amount_text(a1)} on {s1}', f'{ex.amount_text(a2)} on {s2}')
+    ex.user(ex.rng.choice(['', 'spent ', 'add ', 'paid ']) + first + joiner + second, 's')
     if not ex.has('addExpense'):
         return ex.switched_off('add expenses')
     ex.call(('addExpense', add_args(a1, c1, n1, None)), ('addExpense', add_args(a2, c2, n2, None)))
@@ -84,20 +88,20 @@ def missing(ex):
     _, said, _, _, _, amount = ex.item()
     when_said, _ = when(ex)
     if ex.rng.random() < 0.6:
-        ex.user(ex.rng.choice(pool(C.MISSING_AMOUNT, ex.test)).format(item=said, when=when_said))
+        ex.user(ex.rng.choice(pool(P.MISSING_AMOUNT, ex.test)).format(item=said, when=when_said), 's')
         ex.say(f'How much was the {said.lower()}?')
     else:
-        ex.user(ex.rng.choice(pool(C.MISSING_ITEM, ex.test)).format(amt=ex.amount_text(amount), when=when_said))
+        ex.user(ex.rng.choice(pool(P.MISSING_ITEM, ex.test)).format(amt=ex.amount_text(amount), when=when_said), 's')
         ex.say(f'What was the {ex.money(amount)} for?')
 
 
 def list(ex):  # noqa: A001 (named after the kind of chat)
     cat = ex.rng.choice([*ex.scheme])
     if ex.rng.random() < 0.3:
-        ex.user(ex.rng.choice(pool(C.LIST_CATEGORY, ex.test)).format(cat=ex.cat_words(cat)))
+        ex.user(ex.rng.choice(pool(P.LIST_CATEGORY, ex.test)).format(cat=ex.cat_words(cat)), 'i')
         args = {'category': cat}
     else:
-        ex.user(ex.rng.choice(pool(C.LIST, ex.test)))
+        ex.user(ex.rng.choice(pool(P.LIST, ex.test)), 'i')
         args, cat = {}, None
     if not ex.has('listExpenses'):
         return ex.switched_off('list expenses')

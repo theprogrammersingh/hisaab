@@ -1,47 +1,18 @@
 # The pieces every training chat is made of: a random day, currency, categories, tool settings, calls and replies.
 # Concept: fine-tuning data must look like what apps really send, or the model learns the wrong thing.
-import copy
 import json
 import math
-import re
 from datetime import date, timedelta
 from pathlib import Path
 
 import catalog as C
+import phrasings as P
+import prompts as R
+from basics import MONTHS, WEEKDAYS, nice, rename, tidy
 
 HERE = Path(__file__).parent
 SPEC = json.loads((HERE / 'tools.json').read_text())
-WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 HISAAB_CATEGORIES = ['food', 'travel', 'bills', 'shopping', 'other']
-
-
-def pool(items, test):
-    """Hold out the last fifth of every phrasing list for the test set."""
-    cut = len(items) - max(1, len(items) // 5)
-    return items[cut:] if test else items[:cut]
-
-
-def resolve(phrase, today):
-    """The same words the app understands, as a date: only what this generator itself writes."""
-    if phrase in (None, 'today'):
-        return today
-    back = {'yesterday': 1, 'day before yesterday': 2}.get(phrase)
-    if back or phrase.endswith('days ago'):
-        return today - timedelta(back or int(phrase.split()[0]))
-    name = phrase.replace('last ', '').capitalize()
-    if name in WEEKDAYS:
-        return today - timedelta((today.weekday() - WEEKDAYS.index(name)) % 7 or 7)
-    a, b = phrase.split()
-    day, month = (int(a), b) if a.isdigit() else (int(b), a)
-    found = date(today.year, MONTHS.index(month[:3]) + 1, day)
-    return found if found <= today else found.replace(year=today.year - 1)
-
-
-def nice(x):
-    """A round number near x: 1, 2 or 5 times a power of ten."""
-    p = 10 ** math.floor(math.log10(x))
-    return min((1, 2, 5, 10), key=lambda m: abs(m * p - x)) * p
 
 
 class Example:
@@ -53,16 +24,26 @@ class Example:
         self.weekday = WEEKDAYS[self.today.weekday()]
         pick = lambda options: rng.choices(options, [o[0] for o in options])[0]
         _, self.word, self.rate, self.cents, self.forms, self.reply_form = pick(C.CURRENCIES)
-        self.scheme = pick(C.SCHEMES)[1]
+        # The test set mixes in a category list and tool names that training never shows.
+        unseen = test and rng.random() < 0.3
+        self.scheme = pick(C.SCHEMES_TEST if unseen else C.SCHEMES)[1]
         self.kind_to_cat = {kind: cat for cat, kinds in self.scheme.items() for kind in kinds}
-        _, self.names, self.keys = pick(C.NAMINGS)
-        self.persona = rng.choice(C.PERSONAS) if rng.random() < 0.2 else ''
+        _, self.names, self.keys = pick(C.NAMINGS_TEST if test and rng.random() < 0.3 else C.NAMINGS)
+        self.app = rng.choice(C.APP_NAMES_TEST if test else C.APP_NAMES)
+        self.persona = ''
         self.tools = self.make_tools()
-        system = SPEC['system'].replace('{DATE}', self.today.isoformat()).replace('{WEEKDAY}', self.weekday)
-        system = system.replace('Hisaab', rng.choice(C.APP_NAMES)).replace('rupees', self.word)
-        if self.persona:
-            system += '\n' + SPEC['persona'].replace('{PERSONA}', self.persona)
-        self.messages = [{'role': 'system', 'content': system}]
+        self.messages = [{'role': 'system', 'content': self.system()}]
+
+    def system(self):
+        """Hisaab's prompt half the time; otherwise another app's, from a full page of rules to one line."""
+        if self.rng.random() < 0.5:
+            text = SPEC['system'].replace('Hisaab', self.app).replace('rupees', self.word)
+            if self.rng.random() < 0.2:
+                self.persona = self.rng.choice(C.PERSONAS)
+                text += '\n' + SPEC['persona'].replace('{PERSONA}', self.persona)
+            return text.replace('{DATE}', self.today.isoformat()).replace('{WEEKDAY}', self.weekday)
+        text = self.rng.choice(R.SYSTEMS_TEST if self.test else R.SYSTEMS)
+        return text.format(app=self.app, cur=self.word, date=self.today.isoformat(), weekday=self.weekday)
 
     def make_tools(self):
         cats = list(self.scheme)
@@ -70,9 +51,13 @@ class Example:
         text = text.replace(json.dumps(HISAAB_CATEGORIES), json.dumps(cats))  # the category enums
         text = text.replace('\\"other\\"', json.dumps(json.dumps(cats[-1]))[1:-1])  # 'Use "other" if none fits.'
         tools = {t['function']['name']: t for t in json.loads(text)}
+        style = self.rng.choices(['full', 'reworded', 'bare'], [50, 30, 20])[0]
         for name, tool in tools.items():
-            if self.rng.random() < 0.2:
-                tool['function']['description'] = self.rng.choice(C.REWORDINGS[name])
+            if style == 'bare' or (style == 'reworded' and self.rng.random() < 0.7):
+                tool['function']['description'] = R.REWORDINGS_TEST[name] if self.test else self.rng.choice(R.REWORDINGS[name])
+            if style == 'bare':  # one line per tool and no notes on the arguments
+                for arg in tool['function']['parameters']['properties'].values():
+                    arg.pop('description', None)
         for name in list(tools):
             if self.rng.random() < (0.35 if name == 'getSummary' else 0.08):  # the starter app has no getSummary
                 del tools[name]
@@ -114,8 +99,17 @@ class Example:
     def has(self, name):
         return name in self.tools
 
-    def user(self, text):
-        self.messages.append({'role': 'user', 'content': text})
+    def user(self, text, style=None):
+        """What the user types; with a style (s, i or q), sometimes with an opener, an ending or a capital."""
+        if style:
+            style = 'q' if text.rstrip().endswith('?') else style
+            if self.rng.random() < 0.2:
+                text = self.rng.choice(P.OPENERS[style]) + text[0].lower() + text[1:]
+            if self.rng.random() < 0.15:
+                text += self.rng.choice([' thanks', ' please'] if style == 'q' else P.ENDINGS)
+            if self.rng.random() < 0.25:
+                text = text[0].upper() + text[1:]
+        self.messages.append({'role': 'user', 'content': tidy(text)})
 
     def call(self, *calls):
         self.messages.append({'role': 'assistant', 'tool_calls': [
@@ -155,24 +149,3 @@ class Example:
         tools = [rename(t, self.names, self.keys) for t in self.tools.values()]
         messages = [rename(m, self.names, self.keys) if m['role'] in ('tool',) or 'tool_calls' in m else m for m in self.messages]
         return {'tools': tools, 'messages': messages}
-
-
-def rename(value, names, keys):
-    """Another app's naming: tool names inside any text, and argument or result keys (exact matches only)."""
-    if isinstance(value, dict):
-        return {keys.get(k, k): rename(v, names, keys) for k, v in value.items()}
-    if isinstance(value, list):
-        return [rename(v, names, keys) for v in value]
-    if isinstance(value, str):
-        if value in keys:
-            return keys[value]
-        for old, new in names.items():
-            value = re.sub(rf'\b{old}\b', new, value)
-    return value
-
-
-def totals(rows):
-    by = {}
-    for r in rows:
-        by[r['category']] = by.get(r['category'], 0) + r['amount']
-    return round(sum(by.values()), 2), {k: round(v, 2) for k, v in by.items()}

@@ -12,20 +12,24 @@ from chats import Example
 def build(count, seed, test):
     rng = random.Random(seed)
     kinds, weights = zip(*generators.MIX)
-    rows = []
-    for _ in range(count):
+    rows, seen = [], set()
+    while len(rows) < count:
         kind = rng.choices(kinds, weights)[0]
         ex = Example(rng, test)
         getattr(generators, kind)(ex)
-        rows.append({'kind': kind, **ex.json()})
+        row = {'kind': kind, **ex.json()}
+        key = json.dumps(row, sort_keys=True)
+        if key not in seen:  # exact repeats teach nothing new
+            seen.add(key)
+            rows.append(row)
     return rows
 
 
 if __name__ == '__main__':
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / 'data'
     out.mkdir(exist_ok=True)
-    # dev and test use only held-out items and phrasings, so their scores measure real generalisation.
-    for name, count, seed, test in [('train', 3000, 1, False), ('dev', 300, 2, True), ('test', 500, 3, True)]:
+    # dev and test use only held-out items, wordings, prompts, a category list and tool names: real generalisation.
+    for name, count, seed, test in [('train', 6000, 1, False), ('dev', 300, 2, True), ('test', 500, 3, True)]:
         rows = build(count, seed, test)
         (out / f'{name}.jsonl').write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows))
         print(f'{name}: {len(rows)} chats')

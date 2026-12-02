@@ -1,13 +1,15 @@
 // Scores the browser model (ONNX, q4f16) on the test set, reading its output with the app's own parser.
 // Concept: test what ships. Quantising to 4 bits can cost accuracy; this measures it on the CPU.
 //
-//   node training/eval_onnx.mjs MODEL TEST_JSONL [LIMIT]   (MODEL: a Hugging Face repo id or a local folder)
-import { existsSync, readFileSync } from 'node:fs';
+//   node training/eval_onnx.mjs MODEL TEST_JSONL [LIMIT] [WRONG_JSONL]   (MODEL: a Hugging Face repo id or a local folder)
+// WRONG_JSONL, if given, gets every wrong turn: kind, what the user said, the step, the right answer and the output.
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { createServer } from 'vite';
 import { AutoModelForCausalLM, AutoTokenizer, env } from '@huggingface/transformers';
 
-const [model, testPath, limit = '100000'] = process.argv.slice(2);
+const [model, testPath, limit = '100000', wrongPath] = process.argv.slice(2);
+if (wrongPath) writeFileSync(wrongPath, '');
 let modelId = model;
 if (existsSync(model)) {
   env.localModelPath = dirname(resolve(model));
@@ -49,6 +51,11 @@ for (const [i, s] of todo.entries()) {
   const text = tok.batch_decode(out.slice(null, [inputs.input_ids.dims[1], null]), { skip_special_tokens: false })[0];
   const ok = got(text) === want(s.m);
   (byKind[s.kind] ??= []).push(ok);
+  if (!ok && wrongPath) {
+    const said = s.context.findLast((m) => m.role === 'user').content;
+    const step = s.context.at(-1).role === 'user' ? 'first' : 'after result';
+    appendFileSync(wrongPath, JSON.stringify({ kind: s.kind, said, step, want: want(s.m), got: got(text), output: text.slice(0, 300) }) + '\n');
+  }
   if (!ok && Object.values(byKind).flat().filter((x) => !x).length <= 8) {
     console.log(`WRONG [${s.kind}] ${s.context.findLast((m) => m.role === 'user').content}\n   want ${want(s.m)}\n   got  ${text.slice(0, 200)}`);
   }

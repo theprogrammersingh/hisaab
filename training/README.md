@@ -2,15 +2,17 @@
 
 Hisaab's offline brain can be FunctionGemma 270M, fine-tuned to run an expense tracker through function calls. These files make that model.
 
-It isn't tied to Hisaab or to Nepal. Each training chat imagines an app: its name, one of 12 currencies (with cents where they're used), one of four category lists, Hisaab's tool names or another app's (`add_expense`, `logExpense` with `description`) and items from around the world. It reads and writes English only. Hisaab's own setup is the most common case, so it stays the best fit here. Any app whose tools add, list, delete, summarise or share expenses can use it, as long as it sends its tools in the same chat format.
+It isn't tied to Hisaab or to Nepal. Each training chat imagines an app: its name, its system prompt (Hisaab's half the time, otherwise another app's, from a page of rules to one line), one of 12 currencies (with cents where they're used), one of four category lists, Hisaab's tool names or another app's (`add_expense`, `logExpense` with `description`, `saveExpense` with `label` and `cost`), full, reworded or one-line tool descriptions, and items from around the world. Users' requests are built from parts (an opener, one of about 45 requests, an ending), so the model learns the task rather than the sentences. It reads and writes English only. Hisaab's own setup is the most common case, so it stays the best fit here. Any app whose tools add, list, delete, summarise or share expenses can use it, as long as it sends its tools in the same chat format.
 
 | File | What it does |
 | --- | --- |
 | `export-tools.mjs` | Writes `tools.json`: the tool declarations and system prompt exactly as the app sends them (`node training/export-tools.mjs`). |
-| `catalog.py`, `chats.py`, `generators.py`, `chats_more.py` | The pieces of the training chats: items, currencies, category lists, tool namings, phrasings, Studio edits, and one function per kind of chat. |
-| `make_dataset.py` | Builds `train`, `dev` and `test` sets. Dev and test use only items and phrasings training never sees. |
+| `catalog.py`, `phrasings.py`, `prompts.py` | What chats are made of: items, currencies, category lists and tool namings; what users type; other apps' system prompts and tool descriptions. |
+| `basics.py`, `chats.py`, `generators.py`, `chats_more.py` | Builds one chat: its imagined app, then one function per kind of chat (add, list, total, delete, share, small talk). |
+| `make_dataset.py` | Builds `train` (6,000 chats), `dev` and `test` sets. Dev and test use only items, wordings, system prompts, tool descriptions, a category list and tool names that training never sees. |
 | `finetune_functiongemma.ipynb` | Colab notebook: scores the base model, fine-tunes it, scores it again and pushes the weights to Hugging Face. |
 | `to_onnx.py` | Puts the trained weights into onnx-community's `q4f16` browser graph. `--check` with the base weights must rebuild the original file exactly. |
+| `eval_onnx.mjs` | Scores the browser file on the test set in Node, with the app's own parser (`node training/eval_onnx.mjs MODEL test.jsonl [LIMIT] [WRONG_JSONL]`). |
 
 The order: change the tools in the app, run `export-tools.mjs`, run the notebook in Colab, then `to_onnx.py` and upload the result next to the weights.
 

@@ -1,9 +1,10 @@
 # The multi-step kinds of chat: totals, deleting by name (look up, then delete), sharing, and small talk.
 # Concept: the agent loop. A call's result comes back, and the model decides the next step from it.
+import re
 from datetime import date
 
-import catalog as C
-from chats import pool, resolve, totals
+import phrasings as P
+from basics import pool, resolve, totals
 
 
 def look_up(ex, rows, phrase=None):
@@ -26,10 +27,11 @@ def summary(ex):
     cat = ex.rng.choice([*ex.scheme])
     phrase = None
     if ex.rng.random() < 0.3:
-        text, phrase = ex.rng.choice(pool(C.SUMMARY_DAY, ex.test))
+        said, phrase = ex.rng.choice(pool(P.DAYS, ex.test))
+        text = ex.rng.choice(pool(P.SUMMARY_DAY, ex.test)).replace('{day}', said)
     else:
-        text = ex.rng.choice(pool(C.SUMMARY, ex.test))
-    ex.user(text.format(cat=ex.cat_words(cat)))
+        text = ex.rng.choice(pool(P.SUMMARY, ex.test))
+    ex.user(text.format(cat=ex.cat_words(cat)), 'i')
     rows = ex.fake_list()
     if phrase:
         rows = [r for r in rows if r['date'] == resolve(phrase, ex.today).isoformat()]
@@ -38,7 +40,8 @@ def summary(ex):
     total, by = totals(rows)
     if '{cat}' in text:
         return ex.say(f'You spent {ex.money(by.get(cat, 0))} on {ex.cat_words(cat)}.')
-    where = f' {phrase}' if phrase in ('today', 'yesterday') else f' on {phrase}' if phrase else ' in total'
+    day = ex.day_word(resolve(phrase, ex.today)) if phrase else None
+    where = f' {day}' if day in ('today', 'yesterday') else f' on {day}' if day else ' in total'
     parts = ', '.join(f'{c} {ex.money(n)}' for c, n in by.items())
     ex.say(f'You spent {ex.money(total)}{where}' + (f': {parts}.' if parts else '.'))
 
@@ -46,10 +49,10 @@ def summary(ex):
 def delete(ex):
     label, said, _, _, kind, _ = ex.item()
     if ex.rng.random() < 0.2:
-        ex.user(ex.rng.choice(pool(C.DELETE_LAST, ex.test)))
+        ex.user(ex.rng.choice(pool(P.DELETE_LAST, ex.test)), 'i')
         label = None
     else:
-        ex.user(ex.rng.choice(pool(C.DELETE, ex.test)).format(item=said, day=ex.rng.choice(['today', 'yesterday'])))
+        ex.user(ex.rng.choice(pool(P.DELETE, ex.test)).format(item=said, day=ex.rng.choice(['today', 'yesterday'])), 'i')
     if not ex.has('deleteExpense'):
         return ex.switched_off('delete expenses')
     if not ex.has('listExpenses'):
@@ -68,8 +71,9 @@ def find_match(ex, label, kind):
     ex.call(('listExpenses', {}))
     ex.respond(('listExpenses', {'count': len(rows), 'expenses': rows}))
     matches = [r for r in rows if r['note'] == label] if label else rows[:1]
-    if label and ' from ' in said:  # "the coffee from yesterday": the day narrows it down
-        day = resolve(said.rsplit(' ', 1)[-1], ex.today).isoformat()
+    named = re.search(r'from (today|yesterday)', said.lower())
+    if label and named:  # "the coffee from yesterday": the day narrows it down
+        day = resolve(named.group(1), ex.today).isoformat()
         matches = [r for r in matches if r['date'] == day] or matches
     if not matches:
         return ex.say(f"I couldn't find a {label} expense.")
@@ -85,12 +89,12 @@ def find_match(ex, label, kind):
 
 def share(ex):
     if ex.rng.random() < 0.35:
-        line = ex.rng.choice(pool(C.SHARE_LINES, ex.test))
-        ex.user(ex.rng.choice(pool(C.SHARE_TEXT, ex.test)).format(text=line))
+        line = ex.rng.choice(pool(P.SHARE_LINES, ex.test))
+        ex.user(ex.rng.choice(pool(P.SHARE_TEXT, ex.test)).format(text=line), 'i')
         if not ex.has('shareSummary'):
             return ex.switched_off('share')
         return ex.call(('shareSummary', {'text': line}))
-    ex.user(ex.rng.choice(pool(C.SHARE_TOTAL, ex.test)))
+    ex.user(ex.rng.choice(pool(P.SHARE_TOTAL, ex.test)), 'i')
     if not ex.has('shareSummary'):
         return ex.switched_off('share')
     rows = ex.fake_list()
@@ -101,7 +105,7 @@ def share(ex):
 
 
 def chat(ex):
-    said, reply = ex.rng.choice(pool(C.CHAT, ex.test))
+    said, reply = ex.rng.choice(P.CHAT_TEST if ex.test else P.CHAT)
     ex.user(said)
     ex.say(reply)
 
