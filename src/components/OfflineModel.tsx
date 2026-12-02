@@ -2,11 +2,15 @@
 // Concept: on-device AI. Download once at home, then the agent works with no internet at all.
 import { useState } from 'react';
 import { OFFLINE_MODEL, hasWebGPU, offlineDownloadMb } from '../agent/models';
-import { loadOfflineModel, removeOfflineModel } from '../agent/offline-brain';
+import { loadOfflineModel, offlineErrorText, removeOfflineModel } from '../agent/offline-brain';
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { Icon } from './Icons';
 import { ProgressRing } from './Loader';
 import styles from './Settings.module.css';
+
+// Chrome on Android reports rough memory (0.25 to 8 GB). Under 4 GB the model often doesn't fit.
+const memoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+const lowMemory = memoryGb !== undefined && memoryGb < 4;
 
 type State = { kind: 'idle' } | { kind: 'downloading'; loaded: number; total: number } | { kind: 'failed'; message: string };
 
@@ -23,11 +27,12 @@ export function OfflineModel() {
       setPrefs({ offlineReady: true });
       setState({ kind: 'idle' });
     } catch (err) {
-      setState({ kind: 'failed', message: err instanceof Error ? err.message : String(err) });
+      setState({ kind: 'failed', message: offlineErrorText(err) });
     }
   }
 
   async function remove() {
+    setState({ kind: 'idle' });
     await removeOfflineModel();
     setPrefs({ offlineReady: false, brain: brain === 'offline' ? 'gemini' : brain });
   }
@@ -43,6 +48,11 @@ export function OfflineModel() {
       </p>
       {offlineCpu && hasWebGPU() && (
         <p className="small muted">This device's graphics chip couldn't run the model, so it uses the processor instead. Replies are slower.</p>
+      )}
+      {lowMemory && !offlineReady && (
+        <p className="small muted">
+          This device reports about {memoryGb} GB of memory. The offline model needs about 4 GB, so it may not load here.
+        </p>
       )}
       {state.kind === 'downloading' ? (
         <ProgressRing loaded={state.loaded} total={state.total} />
@@ -61,9 +71,12 @@ export function OfflineModel() {
         </button>
       )}
       {state.kind === 'failed' && (
-        <p className={styles.failed}>
-          <Icon name="error" /> The download failed: {state.message}. Check your connection and try again.
-        </p>
+        <div className={styles.failed} role="alert">
+          <p><Icon name="error" /> {state.message}</p>
+          <button className="btn" onClick={remove}>
+            <Icon name="trash" /> Delete downloaded files
+          </button>
+        </div>
       )}
     </div>
   );

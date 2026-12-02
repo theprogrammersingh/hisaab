@@ -8,6 +8,19 @@ const GPU_FAILED_TEXT =
   "Your device's graphics chip couldn't run the offline model, so Hisaab will use the processor instead. " +
   'Download the processor version in Settings (it runs slower, but works), or switch to Gemini.';
 
+const MEMORY = /bad_alloc|out of memory|memory access out of bounds|allocation failed|could not allocate|aborted\(/i;
+const NETWORK = /failed to fetch|networkerror|network error|load failed|err_internet|offline/i;
+
+// Turns runtime errors into advice people can act on. "std::bad_alloc" means memory, not the network.
+export function offlineErrorText(err: unknown): string {
+  const text = err instanceof Error ? err.message : String(err);
+  if (MEMORY.test(text)) {
+    return "This device ran out of memory loading the offline model. Close other apps and browser tabs, then try again. If it still fails, this device can't run it: use Gemini instead.";
+  }
+  if (NETWORK.test(text)) return 'The download stopped. Check your connection and try again; finished parts are kept.';
+  return `The offline model failed to load: ${text}`;
+}
+
 type Pending = { resolve: (value: string) => void; reject: (error: Error) => void };
 let worker: Worker | null = null;
 let nextId = 1;
@@ -111,7 +124,7 @@ async function decide(contents: Turn[], declarations: Declaration[], system: str
       setPrefs({ offlineReady: false, brain: 'gemini' });
       throw new BrainError(GPU_FAILED_TEXT, 'offline');
     }
-    throw new BrainError(`The offline model failed to run: ${err instanceof Error ? err.message : String(err)}`, 'offline');
+    throw new BrainError(offlineErrorText(err), 'offline');
   }
 }
 
