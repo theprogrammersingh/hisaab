@@ -26,6 +26,17 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Cross-origin isolation lets the offline model use several CPU threads (it needs SharedArrayBuffer).
+// GitHub Pages can't send these headers, so the worker adds them to our own pages and scripts.
+// "credentialless" keeps cross-origin requests working; they just go without cookies.
+function isolate(response) {
+  if (!response || response.type === 'opaque' || response.status === 0) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -39,7 +50,7 @@ self.addEventListener('fetch', (event) => {
   // with the next version of this worker, never piecemeal.
   if (request.mode === 'navigate') {
     event.respondWith(
-      caches.open(CACHE).then(async (cache) => (await cache.match(request, { ignoreSearch: true })) || fetch(request)),
+      caches.open(CACHE).then(async (cache) => isolate((await cache.match(request, { ignoreSearch: true })) || (await fetch(request)))),
     );
     return;
   }
@@ -48,13 +59,13 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(request).then(
       (cached) =>
-        cached ||
+        isolate(cached) ||
         fetch(request).then((response) => {
           if (response.ok) {
             const copy = response.clone();
             caches.open(CACHE).then((cache) => cache.put(request, copy));
           }
-          return response;
+          return isolate(response);
         }),
     ),
   );
