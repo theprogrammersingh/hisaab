@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://theprogrammersingh.github.io/hisaab/sitemap.xml
+Sitemap: https://hisaab.programmersingh.dev/sitemap.xml

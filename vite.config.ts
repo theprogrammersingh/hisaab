@@ -1,12 +1,13 @@
-// Build setup: two pages (the landing page at / and the app at /app/), served under /hisaab/.
+// Build setup: two pages (the landing page at / and the app at /app/), served from the site root.
 // Concept: a static PWA. `npm run build` makes plain files that any static host can serve.
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-// GitHub Pages serves the repo at /hisaab/. Override with BASE=/ for another host.
-const base = process.env.BASE ?? '/hisaab/';
+// Served at the root of hisaab.programmersingh.dev. To serve from a sub-path
+// (for example username.github.io/hisaab/), build with BASE=/hisaab/.
+const base = process.env.BASE ?? '/';
 
 function listFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -23,7 +24,7 @@ function precacheList(): Plugin {
     apply: 'build',
     closeBundle() {
       const dist = resolve('dist');
-      const skip = /(^sw\.js$|\.map$|og\.png$|offline\.worker|transformers|ort[.-]|\.wasm$|llms\.txt$|robots\.txt$|sitemap\.xml$)/;
+      const skip = /(^sw\.js$|^CNAME$|\.map$|og\.png$|offline\.worker|transformers|ort[.-]|\.wasm$|llms\.txt$|robots\.txt$|sitemap\.xml$)/;
       const files = listFiles(dist)
         .map((file) => relative(dist, file).split('\\').join('/'))
         .filter((file) => !skip.test(file.split('/').pop() ?? ''))

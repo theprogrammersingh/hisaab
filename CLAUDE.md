@@ -4,11 +4,11 @@ Notes for working on Hisaab, the teaching app for the "Hisaab: Give Your App Han
 
 ## What it is
 
-A front-end-only, bring-your-own-key PWA expense tracker with a function-calling agent. Two brains share one loop: Gemini (online, the user's own key, called straight from the browser) and Qwen3-0.6B (offline, Transformers.js in a Web Worker). Static files only; deployed to GitHub Pages at `/hisaab/`.
+A front-end-only, bring-your-own-key PWA expense tracker with a function-calling agent. Two brains share one loop: Gemini (online, the user's own key, called straight from the browser) and Qwen3-0.6B (offline, Transformers.js in a Web Worker). Static files only; deployed to GitHub Pages on the custom domain https://hisaab.programmersingh.dev (site root, `public/CNAME`).
 
 ## Commands
 
-- `npm run dev`: dev server (`/hisaab/` base path; the app is at `/hisaab/app/`)
+- `npm run dev`: dev server (landing page at `/`, the app at `/app/`)
 - `npm run build`: `tsc --noEmit` then `vite build` into `dist/`
 - `npm run preview`: serve `dist/` with the service worker
 
