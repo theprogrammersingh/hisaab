@@ -14,7 +14,7 @@ Key facts:
 
 ## Links
 
-- [Landing page](https://theprogrammersingh.github.io/hisaab/): what Hisaab is, how function calling works, FAQ
-- [The app](https://theprogrammersingh.github.io/hisaab/app/)
+- [Landing page](https://hisaab.programmersingh.dev/): what Hisaab is, how function calling works, FAQ
+- [The app](https://hisaab.programmersingh.dev/app/)
 - [Source code and codelab](https://github.com/theprogrammersingh/hisaab): README walks through the workshop tracks and the production (server key) version
 - [Starter branch](https://github.com/theprogrammersingh/hisaab/tree/main) and [solution branch](https://github.com/theprogrammersingh/hisaab/tree/solution)

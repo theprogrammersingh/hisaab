@@ -4,8 +4,8 @@ Hisaab (हिसाब, "keeping account" in Nepali and Hindi) is a mobile-firs
 
 It is the teaching app for the **"Hisaab: Give Your App Hands"** Build Zone at DevFest Nepal 2026 (GDG Kathmandu, 5 December 2026).
 
-- **Live app:** https://theprogrammersingh.github.io/hisaab/app/
-- **About page:** https://theprogrammersingh.github.io/hisaab/
+- **Live app:** https://hisaab.programmersingh.dev/app/
+- **About page:** https://hisaab.programmersingh.dev/
 
 The app is front end only and bring-your-own-key: you paste your own free Gemini API key, it stays in your browser, and the app calls Gemini directly. A second brain, Qwen3-0.6B running on your device with Transformers.js, makes the same decisions with no internet.
 
@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints (it ends in `/hisaab/`), then tap **Open the app** and paste your key. To try it on your phone, open the `Network` URL Vite prints while both devices are on the same Wi-Fi.
+Open the URL Vite prints, then tap **Open the app** and paste your key. To try it on your phone, open the `Network` URL Vite prints while both devices are on the same Wi-Fi.
 
 | Command | What it does |
 | --- | --- |
@@ -156,7 +156,7 @@ Then `decide()` in `gemini-brain.ts` posts `{ contents }` to `/api/agent` instea
 
 ## Deploying
 
-`npm run build` produces static files in `dist/` that any static host can serve. This repo deploys the `solution` branch to GitHub Pages with [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The site is built for the `/hisaab/` path; for another host or path, build with `BASE=/ npm run build`.
+`npm run build` produces static files in `dist/` that any static host can serve. This repo deploys the `solution` branch to GitHub Pages with [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), on the custom domain https://hisaab.programmersingh.dev (set in `public/CNAME`). The site is built for the domain root; to serve it from a sub-path such as `username.github.io/hisaab/`, build with `BASE=/hisaab/ npm run build`.
 
 ## Tech
 
