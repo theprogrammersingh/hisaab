@@ -5,7 +5,7 @@ from chats import WEEKDAYS, nice, pool, resolve
 
 # How often each kind appears. Adds are what people do most; deletes need two steps, so they get more.
 MIX = [('add', 34), ('add_two', 6), ('add_rule', 7), ('missing', 6), ('list', 8), ('summary', 11),
-       ('delete', 13), ('share', 6), ('chat', 6), ('local_chat', 2)]
+       ('delete', 13), ('share', 6), ('chat', 8)]
 
 
 def when(ex):
@@ -18,10 +18,7 @@ def add_args(amount, cat, note, phrase):
 
 
 def phrasing(ex):
-    """A way of saying "I spent this": English, or now and then the language that goes with the currency."""
-    local = C.LOCAL.get(ex.word)
-    if local and ex.rng.random() < 0.25:
-        return ex.rng.choice(local[-1:] if ex.test else local[:-1])
+    """A way of saying "I spent this", in English: the model reads and writes English only."""
     template = ex.rng.choice(C.ADD_TEST if ex.test else C.ADD_TRAIN)
     if '{when}' not in template:
         return template, None  # no date said, so none passed
@@ -110,4 +107,4 @@ def list(ex):  # noqa: A001 (named after the kind of chat)
     ex.say(ex.list_text(rows))
 
 
-from chats_more import chat, delete, local_chat, share, summary  # noqa: E402,F401  (the longer kinds)
+from chats_more import chat, delete, share, summary  # noqa: E402,F401  (the longer kinds)

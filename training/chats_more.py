@@ -105,12 +105,3 @@ def chat(ex):
     ex.user(said)
     ex.say(reply)
 
-
-def local_chat(ex):
-    """Small talk when the persona asks for another language."""
-    ex.persona = ex.rng.choice(sorted(C.CHAT_LOCAL))
-    ex.messages[0]['content'] = ex.messages[0]['content'].split('\nExtra')[0] + f'\nExtra instructions from the app owner: {ex.persona}'
-    said, reply = ex.rng.choice(C.CHAT_LOCAL[ex.persona])
-    ex.user(said)
-    ex.say(reply)
-

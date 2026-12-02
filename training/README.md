@@ -2,7 +2,7 @@
 
 Hisaab's offline brain can be FunctionGemma 270M, fine-tuned to run an expense tracker through function calls. These files make that model.
 
-It isn't tied to Hisaab or to Nepal. Each training chat imagines an app: its name, one of 12 currencies (with cents where they're used), one of four category lists, Hisaab's tool names or another app's (`add_expense`, `logExpense` with `description`), items from around the world, and now and then Hindi, Nepali, Spanish, French or Portuguese. Hisaab's own setup is the most common case, so it stays the best fit here. Any app whose tools add, list, delete, summarise or share expenses can use it, as long as it sends its tools in the same chat format.
+It isn't tied to Hisaab or to Nepal. Each training chat imagines an app: its name, one of 12 currencies (with cents where they're used), one of four category lists, Hisaab's tool names or another app's (`add_expense`, `logExpense` with `description`) and items from around the world. It reads and writes English only. Hisaab's own setup is the most common case, so it stays the best fit here. Any app whose tools add, list, delete, summarise or share expenses can use it, as long as it sends its tools in the same chat format.
 
 | File | What it does |
 | --- | --- |

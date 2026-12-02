@@ -41,7 +41,7 @@ CURRENCIES = [
     (14, 'US dollars', 1, True, ['${n}', '{n} dollars', '{n} bucks', 'USD {n}'], '${n}'),
     (9, 'euros', 0.9, True, ['€{n}', '{n}€', '{n} euros', 'EUR {n}'], '€{n}'),
     (7, 'pounds', 0.8, True, ['£{n}', '{n} pounds', '{n} quid'], '£{n}'),
-    (5, 'yen', 150, False, ['¥{n}', '{n} yen', '{n}円'], '¥{n}'),
+    (5, 'yen', 150, False, ['¥{n}', '{n} yen', 'JPY {n}'], '¥{n}'),
     (5, 'naira', 1500, False, ['₦{n}', '{n} naira', 'NGN {n}'], '₦{n}'),
     (5, 'reais', 5, True, ['R$ {n}', 'R${n}', '{n} reais'], 'R$ {n}'),
     (5, 'pesos', 18, True, ['${n}', '{n} pesos', 'MXN {n}'], '${n}'),
@@ -58,15 +58,6 @@ ADD_TRAIN = ['spent {amt} on {item}{when}', '{item} {amt}', 'paid {amt} for {ite
              'Add an expense: {item}, {amt}{when}', '{item} {amt}{when}', 'spent {amt} for {item}']
 ADD_TEST = ['just paid {amt} for {item}{when}', '{item} was {amt}{when}', 'note down {item}, {amt}{when}',
             'record {amt} spent on {item}{when}', 'got {item}, it was {amt}']
-# Other languages, by the currency's word: (phrasing, date words the model passes). Last one of each is for testing.
-LOCAL = {
-    'rupees': [('aja {item} {amt}', None), ('hijo {item} ma {amt} tire', 'yesterday'), ('{item} ko {amt} tireko', None),
-               ('{item} pe {amt} kharch kiye', None), ('kal {item} {amt}', 'yesterday'), ('{item} ma {amt} kharcha bhayo', None)],
-    'pesos': [('gasté {amt} en {item}', None), ('ayer gasté {amt} en {item}', 'yesterday'), ('pagué {amt} por {item}', None)],
-    'euros': [("j'ai dépensé {amt} pour {item}", None), ('gasté {amt} en {item}', None), ('hier {item} {amt}', 'yesterday')],
-    'reais': [('gastei {amt} em {item}', None), ('ontem gastei {amt} em {item}', 'yesterday'), ('paguei {amt} no {item}', None)],
-}
-
 # (what the user says, what the model passes as date). The app turns these words into YYYY-MM-DD.
 WHEN = [(' today', None), (' yesterday', 'yesterday'), (' day before yesterday', 'day before yesterday'),
         (' 2 days ago', '2 days ago'), (' 3 days ago', '3 days ago'), (' on monday', 'monday'), (' on friday', 'friday'),
@@ -97,11 +88,8 @@ CHAT = [('hi', 'Hi! Tell me what you spent, like "coffee 4", and I\'ll add it.')
         ("what's the weather today?", 'I can only help with your expenses.'),
         ('tell me a joke', 'I can only help with your expenses.'),
         ('change the coffee price to 5', "I can't edit expenses. Delete it and add it again with the new amount.")]
-# Small talk when the persona asks for another language.
-CHAT_LOCAL = {'Always reply in Nepali (Devanagari script).': [('hi', 'नमस्ते! के खर्च गर्नुभयो, भन्नुहोस्।'), ('thanks', 'धन्यवाद!')],
-              'Always reply in Spanish.': [('hi', '¡Hola! Dime qué gastaste y lo apunto.'), ('thanks', '¡De nada!')]}
-
-PERSONAS = ['Always reply in Nepali (Devanagari script).', 'Always reply in Spanish.', 'Reply in as few words as possible.',
+# The model reads and writes English only, so no persona asks for another language.
+PERSONAS = ['Reply in as few words as possible.',
             'Be cheerful and encouraging, and add one short saving tip when it fits.', 'Call the user "friend".']
 
 # Studio lets people rewrite descriptions. Plain rewordings, so the model reads them rather than memorising one.
