@@ -51,9 +51,9 @@ export async function fetchAvailableModels(key: string): Promise<Availability> {
 export const OFFLINE_MODEL = {
   id: 'onnx-community/Qwen3-0.6B-ONNX',
   name: 'Qwen3-0.6B',
-  // Approximate download sizes in MB: q4f16 on WebGPU, q4 on WASM (model file plus tokenizer).
+  // Approximate download sizes in MB: q4f16 on WebGPU, q8 on WASM (model file plus tokenizer).
   sizeMbWebGPU: 585,
-  sizeMbWasm: 935,
+  sizeMbWasm: 630,
 };
 
 export function hasWebGPU(): boolean {

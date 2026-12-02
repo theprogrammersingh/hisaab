@@ -49,12 +49,21 @@ async function warmUp({ tokenizer, model }: Loaded) {
   await model.generate({ ...inputs, max_new_tokens: 2, do_sample: false } as never);
 }
 
-// Forget the GPU copy: free its memory and delete its files (the CPU version uses different ones).
+// GPU: q4f16 (570 MB). CPU: q8 (618 MB): smaller than q4 (919 MB) on the CPU, which matters on phones.
+const DTYPE = { webgpu: 'q4f16', wasm: 'q8' } as const;
+const FILE = { webgpu: 'model_q4f16.onnx', wasm: 'model_quantized.onnx' } as const;
+
+// Delete cached model files other than `keep`, such as the GPU copy after a fallback or an older download.
+async function pruneModelFiles(keep: string) {
+  const cache = await caches.open('transformers-cache');
+  const stale = (await cache.keys()).filter((r) => /\/model[\w]*\.onnx/.test(r.url) && !r.url.endsWith(`/${keep}`));
+  await Promise.all(stale.map((request) => cache.delete(request)));
+}
+
+// Forget the GPU copy: free its memory and delete its files.
 async function dropGpuModel(loaded: Loaded | null) {
   await loaded?.model.dispose().catch(() => undefined);
-  const cache = await caches.open('transformers-cache');
-  const keys = await cache.keys();
-  await Promise.all(keys.filter((request) => request.url.includes('q4f16')).map((request) => cache.delete(request)));
+  await pruneModelFiles(FILE.wasm);
   device = 'wasm';
   post({ type: 'gpu-failed' });
 }
@@ -64,10 +73,13 @@ async function loadOn(target: 'webgpu' | 'wasm'): Promise<Loaded> {
   // Transformers.js keeps the files in the browser cache, so the second load works offline.
   const tokenizer = await AutoTokenizer.from_pretrained(OFFLINE_MODEL.id, { progress_callback });
   const model = await AutoModelForCausalLM.from_pretrained(OFFLINE_MODEL.id, {
-    dtype: target === 'webgpu' ? 'q4f16' : 'q4',
+    dtype: DTYPE[target],
     device: target,
     progress_callback,
+    // On the CPU, trade a little speed for a lower memory peak: phones run out of memory first.
+    ...(target === 'wasm' ? { session_options: { enableCpuMemArena: false, enableMemPattern: false } } : {}),
   });
+  if (target === 'wasm') await pruneModelFiles(FILE.wasm).catch(() => undefined);
   return { tokenizer, model };
 }
 
@@ -78,6 +90,7 @@ async function loadModel({ cpu, allowFallback }: LoadOptions): Promise<Loaded> {
   try {
     loaded = await loadOn('webgpu');
     await warmUp(loaded);
+    await pruneModelFiles(FILE.webgpu).catch(() => undefined); // the GPU works: older files can go
     return loaded;
   } catch (err) {
     // A failed download is just a failed download: try again later, still on the GPU.
