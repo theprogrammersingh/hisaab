@@ -23,15 +23,8 @@ export function formatDay(date: string): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-function sampleExpenses(): Expense[] {
-  return [
-    { id: newId(), amount: 180, category: 'food', note: 'Momo', date: localDate(), createdAt: 3 },
-    { id: newId(), amount: 450, category: 'travel', note: 'Taxi to Thamel', date: localDate(-1), createdAt: 2 },
-    { id: newId(), amount: 40, category: 'food', note: 'Chiya', date: localDate(-1), createdAt: 1 },
-  ];
-}
-
-const expenses = persisted<Expense[]>('hisaab.expenses', sampleExpenses);
+// A new install starts empty: every expense in the list is one the user (or the agent) added.
+const expenses = persisted<Expense[]>('hisaab.expenses', () => []);
 export const useExpenses = expenses.use;
 export const getExpenses = expenses.get;
 
@@ -40,7 +33,7 @@ export function newestFirst(list: Expense[]): Expense[] {
 }
 
 // Other parts of the app (the "Added" toast) listen for changes here.
-type Change = { kind: 'added' | 'deleted'; expense: Expense };
+type Change = { kind: 'added' | 'updated' | 'deleted' | 'restored'; expense: Expense };
 const changeListeners = new Set<(change: Change) => void>();
 export function onExpenseChange(listener: (change: Change) => void) {
   changeListeners.add(listener);
@@ -71,6 +64,16 @@ export function addExpense(input: Omit<Expense, 'id' | 'createdAt'>): Expense {
   return expense;
 }
 
+// An edit from the Expenses screen. The id and createdAt stay, so the list keeps its order.
+export function updateExpense(id: string, changes: Omit<Expense, 'id' | 'createdAt'>): Expense | null {
+  const found = expenses.get().find((e) => e.id === id);
+  if (!found) return null;
+  const expense: Expense = { ...found, ...changes };
+  expenses.set(expenses.get().map((e) => (e.id === id ? expense : e)));
+  changeListeners.forEach((listener) => listener({ kind: 'updated', expense }));
+  return expense;
+}
+
 // Deleted this session, so Undo can bring them back exactly as they were.
 const trash = new Map<string, Expense>();
 
@@ -89,10 +92,12 @@ export function restoreExpense(idOrPrefix: string): Expense | null {
   if (!expense || expenses.get().some((e) => e.id === expense.id)) return null;
   trash.delete(expense.id);
   expenses.set([expense, ...expenses.get()]);
-  changeListeners.forEach((listener) => listener({ kind: 'added', expense }));
+  changeListeners.forEach((listener) => listener({ kind: 'restored', expense }));
   return expense;
 }
 
-export function resetSampleData() {
-  expenses.set(sampleExpenses());
+// Settings → Delete all expenses. Kept in the trash too, so nothing is lost by a mis-tap this session.
+export function clearExpenses() {
+  expenses.get().forEach((e) => trash.set(e.id, e));
+  expenses.set([]);
 }

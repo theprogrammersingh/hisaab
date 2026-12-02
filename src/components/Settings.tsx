@@ -2,8 +2,8 @@
 // Concept: one place for everything that stays on this device, including the key.
 import { useKey } from '../lib/key';
 import { setPrefs, usePrefs, type BrainId } from '../lib/prefs';
-import { resetSampleData } from '../lib/store';
 import { AppCard } from './AppCard';
+import { ClearData } from './ClearData';
 import { Icon, type IconName } from './Icons';
 import { KeyForm } from './KeySetup';
 import { ModelPicker, useModels } from './ModelPicker';
@@ -63,9 +63,7 @@ export function Settings() {
           Expenses, Studio settings and your key are stored only in this browser. In Gemini mode, the conversation, including
           any expenses the agent lists, is sent to Google's Gemini API under your key. In On-device mode nothing leaves this device.
         </p>
-        <button className="btn" onClick={resetSampleData}>
-          <Icon name="reset" /> Reset sample data
-        </button>
+        <ClearData />
       </div>
 
       <footer className={styles.footer}>

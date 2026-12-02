@@ -22,7 +22,7 @@ const CARDS: Record<string, (props: CardProps) => ReactNode> = {
   getSummary: (props) => <SummaryCard {...props} />,
 };
 
-// The live version of an expense a tool reported, or undefined once it's gone.
+// The live version of an expense a tool reported (edits included), or undefined once it's gone.
 function useLive(row: Row) {
   return useExpenses().find((e) => e.id.startsWith(row.id));
 }
@@ -38,11 +38,12 @@ function Line({ row }: { row: Row }) {
 
 function AddedCard({ row }: { row: Row }) {
   const live = useLive(row);
+  const shown = live ?? row;
   return (
     <div className={`${styles.card} ${live ? '' : styles.gone}`}>
       <Icon name={live ? 'checkCircle' : 'undo'} className={`icon ${live ? styles.ok : ''}`} />
-      <Line row={row} />
-      <strong className={styles.amount}>{formatRs(row.amount)}</strong>
+      <Line row={shown} />
+      <strong className={styles.amount}>{formatRs(shown.amount)}</strong>
       {live ? <button className="btn btn-ghost" onClick={() => removeExpense(live.id)}>Undo</button> : <span className="muted small">Removed</span>}
     </div>
   );
@@ -62,6 +63,7 @@ function DeletedCard({ row }: { row: Row }) {
 
 function ListRow({ row }: { row: Row }) {
   const live = useLive(row);
+  const shown = live ?? row;
   async function remove() {
     if (live && (await askToConfirm('deleteExpense', `Delete “${live.note}”, ${formatRs(live.amount)} (${live.category}, ${formatDay(live.date)})`))) {
       removeExpense(live.id);
@@ -69,8 +71,8 @@ function ListRow({ row }: { row: Row }) {
   }
   return (
     <li className={`${styles.row} ${live ? '' : styles.gone}`}>
-      <Line row={row} />
-      <strong className={styles.amount}>{formatRs(row.amount)}</strong>
+      <Line row={shown} />
+      <strong className={styles.amount}>{formatRs(shown.amount)}</strong>
       <button className="btn btn-ghost btn-danger" onClick={remove} disabled={!live} aria-label={`Delete ${row.note}`}>
         <Icon name="trash" />
       </button>

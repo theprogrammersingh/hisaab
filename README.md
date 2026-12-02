@@ -73,6 +73,8 @@ The model only *asks*. The browser checks every argument, refuses tools that don
 
 **Stop.** While the agent works, the send button turns into **Stop**. It cancels the request to Gemini, or ends the on-device model's reply early, and answers "Stopped.". Tools that already ran stay done; an open "Are you sure?" sheet counts as no.
 
+**By hand, too.** The agent is one way in, not the only one. On the Expenses screen, **Add** opens a form, tapping an expense edits it, and the bin deletes it (with **Undo** in the toast). A new install starts with an empty list, and the chat's suggestion chips only offer questions and deletes once there is something to ask about.
+
 **IDs.** Each expense has a UUID. Tools show models only its first 8 characters, which they copy back reliably, and `deleteExpense` finds the expense from those.
 
 ## The tools
@@ -94,7 +96,7 @@ Categories are `food`, `travel`, `bills`, `shopping` and `other`. Amounts are in
 Open **Studio** in the app.
 
 1. Tap the **Reply in Nepali** preset (or Hindi, or Punjabi), go back to Chat and ask "How much did I spend?". The persona is added to the system instruction. It works with Gemini only: the on-device model was trained in English.
-2. Switch off `deleteExpense` and ask "Delete the momo one". The tool disappears from what the model sees, and if it calls it anyway the trace shows it as **Blocked**.
+2. Add an expense or two first (tell the agent, or tap **Add** on the Expenses screen). Then switch off `deleteExpense` and ask "Delete my last expense". The tool disappears from what the model sees, and if it calls it anyway the trace shows it as **Blocked**.
 3. Rewrite the description of `addExpense`, for example "Never use this tool on Sundays." Descriptions are instructions: the model reads them to decide.
 
 Every change applies to your next message. **Reset Studio** puts everything back.
@@ -105,7 +107,7 @@ The `main` branch is the starter: it has no `getSummary` tool, so "How much did 
 
 1. In `src/agent/declarations.ts`, find `// 🛠 YOUR CHANGE GOES HERE`. Declare a tool called `getSummary` with an optional `date` parameter (YYYY-MM-DD) and a description that says when to use it, then add it to the `declarations` list.
 2. In `src/agent/tools.ts`, find the same marker. Write a `getSummary(args)` function that validates `date`, filters the expenses, and returns `{ period, total, count, byCategory }`. Register it in `tools` with `risky: false`.
-3. Ask "How much did I spend on food?" and open the trace: you should see one `getSummary` call.
+3. Add a few expenses, ask "How much did I spend on food?" and open the trace: you should see one `getSummary` call.
 4. Bonus: give it a card. In `src/components/ToolCards.tsx`, find the marker and add a `getSummary` entry that shows the total and a bar per category.
 
 Stuck? Compare with the `solution` branch: `git diff main solution`.
