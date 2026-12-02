@@ -10,6 +10,7 @@ export type Prefs = {
   model: string; // a model id checked against the key's model list in setup
   offlineReady: boolean; // the offline model has been downloaded to this browser
   offlineFile?: string; // the model file that loaded last time, e.g. model_quantized.onnx
+  offlineCrashed?: boolean; // the page closed while the model was loading (usually out of memory)
   offlineCpu?: boolean; // WebGPU failed on this device, so the offline model runs on the CPU (WebAssembly)
   setupDone: boolean; // the user finished the setup screen (a key and model, or the offline model)
 };

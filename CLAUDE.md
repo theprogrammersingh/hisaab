@@ -16,7 +16,7 @@ A front-end-only, bring-your-own-key PWA expense tracker with a function-calling
 
 - `index.html`: static landing page (FAQ, JSON-LD, no React)
 - `app/index.html`: app shell with an inline skeleton
-- `src/agent/`: `types.ts`, `declarations.ts` (what the model sees), `tools.ts` (what the app does + `runTool` guardrails), `loop.ts` (max 6 steps), `prompt.ts`, `gemini-brain.ts`, `offline-brain.ts`, `offline.worker.ts`, `models.ts`
+- `src/agent/`: `types.ts`, `declarations.ts` (what the model sees), `tools.ts` (what the app does + `runTool` guardrails), `loop.ts` (max 6 steps), `prompt.ts`, `gemini-brain.ts`, `offline-brain.ts` (worker messaging, one tab at a time), `qwen-format.ts` (the model's chat format), `offline-replies.ts` (code-written confirmations, lists and totals), `offline-status.ts` (error text, crash detection, cached-file check), `offline-cache.ts`, `offline.worker.ts` (GPU tried twice before the CPU), `models.ts`
 - `src/lib/`: `persisted.ts` (localStorage + `useSyncExternalStore`), `store.ts`, `studio.ts`, `key.ts`, `prefs.ts`, `platform.ts` (how this browser installs apps), `install.ts`, `update.ts` (service worker registration and update checks)
 - `src/components/`: one screen or widget per file, each with its own CSS Module
 - `src/styles/tokens.css`: Be Programming Nerd design tokens; `landing.css` for the landing page
