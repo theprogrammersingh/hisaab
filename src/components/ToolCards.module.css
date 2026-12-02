@@ -24,8 +24,8 @@ p.card { display: flex; gap: var(--space-2); padding: var(--space-3); }
 
 .bars { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .bar { display: grid; grid-template-columns: 7em minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); font-size: 14px; }
-.track { height: 8px; border-radius: var(--radius-pill); background: var(--surface-raised); overflow: hidden; }
-.fill { height: 100%; background: var(--tie-blue); transform-origin: left; animation: grow var(--slow) var(--ease); }
+.track { display: block; height: 8px; border-radius: var(--radius-pill); background: var(--surface-raised); overflow: hidden; }
+.fill { display: block; height: 100%; background: var(--tie-blue); transform-origin: left; animation: grow var(--slow) var(--ease); }
 
 @keyframes card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes grow { from { transform: scaleX(0); } }
