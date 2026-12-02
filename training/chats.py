@@ -8,7 +8,7 @@ from pathlib import Path
 import catalog as C
 import phrasings as P
 import prompts as R
-from basics import MONTHS, WEEKDAYS, nice, rename, tidy
+from basics import MONTHS, WEEKDAYS, made_up_name, nice, rename, tidy
 
 HERE = Path(__file__).parent
 SPEC = json.loads((HERE / 'tools.json').read_text())
@@ -89,7 +89,11 @@ class Example:
     def item(self):
         """(label in the list, what the user types, the note to save, category, kind, amount)."""
         kind = self.rng.choice(list(C.ITEMS))
-        label = self.rng.choice(C.ITEMS[kind][-2:] if self.test else C.ITEMS[kind][:-2])
+        if self.rng.random() < 0.33:
+            parts = {k: self.rng.choice(v) for k, v in C.PARTS.items()}
+            label = self.rng.choice(C.COMPOSED[kind]).format(name=made_up_name(self.rng), **parts)
+        else:
+            label = self.rng.choice(C.ITEMS[kind][-2:] if self.test else C.ITEMS[kind][:-2])
         said = label if self.rng.random() < 0.3 else label.lower()
         return label, said, said[0].upper() + said[1:], self.kind_to_cat[kind], kind, self.price(kind)
 

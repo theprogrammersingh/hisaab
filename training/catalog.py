@@ -62,13 +62,31 @@ CURRENCIES = [
 APP_NAMES = ['Hisaab'] * 5 + ['Spendly', 'PocketBook', 'Ledgerly', 'MoneyNote', 'Kharcha', 'Gastos', 'BudgetBuddy']
 APP_NAMES_TEST = ['Hisaab', 'Spendwise', 'CoinJar']
 
-# (what the user says, what the model passes as date). The app turns these words into YYYY-MM-DD.
-WHEN = [(' today', None), (' yesterday', 'yesterday'), (' day before yesterday', 'day before yesterday'),
-        (' 2 days ago', '2 days ago'), (' 3 days ago', '3 days ago'), (' on monday', 'monday'), (' on friday', 'friday'),
-        (' last saturday', 'last saturday'), (' on 28 nov', '28 nov'), (' on nov 3', 'nov 3'), (' on 5 december', '5 december'),
-        (' this morning', None), (' last night', 'yesterday'), (' last sunday', 'last sunday'), (' on tuesday', 'tuesday'),
-        (' this afternoon', None), (' on wednesday', 'wednesday'), (' 4 days ago', '4 days ago'), (' on dec 1', 'dec 1'),
-        (' 5 days ago', '5 days ago'), (' on 14 jan', '14 jan'), (' last thursday', 'last thursday'), (' tonight', None)]
+# Items built from parts: {name} is a made-up name, the rest come from PARTS. Used for a third of the items.
+COMPOSED = {
+    'dining': ['Dinner at {name}', 'Lunch at {name}', 'Takeaway from {name}', '{cuisine} food', 'Coffee at {name}',
+               'Brunch with {person}', '{cuisine} lunch', 'Drinks at {name}'],
+    'groceries': ['Groceries at {store}', '{name} market', '{store} run', 'Vegetables from {name}', 'Weekly shop at {store}'],
+    'transport': ['{ride} to {place}', 'Fuel for the {vehicle}', 'Parking at {place}', '{ride} home', '{ride} from {place}'],
+    'housing': ['Rent to {person}', '{name} repairs', 'Fixing the {fixture}', 'New {fixture}'],
+    'utilities': ['{name} internet', '{name} phone bill', '{name} electricity', 'Top-up for {name}'],
+    'subscriptions': ['{name} subscription', '{name} Premium', '{name} membership', '{name} Plus'],
+    'shopping': ['{adj} {thing}', 'Order from {name}', '{thing} from {name}', '{adj} {thing} for {person}'],
+    'entertainment': ['Tickets for {name}', '{name} concert', 'Movie with {person}', '{name} festival pass'],
+    'health': ['Medicine for {person}', '{name} clinic', 'Checkup at {name}', '{name} pharmacy'],
+    'other': ['Gift for {person}', 'Donation to {name}', '{name} school fees', 'Present for {person}'],
+}
+PARTS = {
+    'cuisine': ['Thai', 'Korean', 'Mexican', 'Italian', 'Indian', 'Chinese', 'Ethiopian', 'Lebanese', 'Street', 'Office'],
+    'store': ['Walmart', 'Tesco', 'Bhatbhateni', 'Carrefour', 'Aldi', 'Lidl', 'Big Bazaar', 'Shoprite', 'Woolworths', 'Costco'],
+    'ride': ['Taxi', 'Uber', 'Bus', 'Train', 'Cab', 'Rickshaw', 'Tram', 'Ola', 'Grab'],
+    'place': ['the airport', 'work', 'the station', 'downtown', 'the mall', 'the beach', 'college', 'the hospital'],
+    'vehicle': ['car', 'bike', 'scooter', 'van'],
+    'fixture': ['sink', 'door lock', 'water heater', 'window', 'roof', 'fan'],
+    'adj': ['New', 'Black', 'Winter', 'Running', 'Wireless', "Kids'", 'Cheap', 'Leather', 'Cotton'],
+    'thing': ['shoes', 'jacket', 'earbuds', 'mouse', 'keyboard', 'bag', 'shirt', 'charger', 'mug', 'socks'],
+    'person': ['mom', 'dad', 'Sam', 'my sister', 'a friend', 'Priya', 'Leo', 'the kids', 'Aisha', 'grandma'],
+}
 
 # The model reads and writes English only, so no persona asks for another language.
 PERSONAS = ['Reply in as few words as possible.',

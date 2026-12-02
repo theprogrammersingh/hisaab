@@ -2,7 +2,7 @@
 # Concept: an agent's skills are the cases it was taught, including when to ask and when to refuse.
 import catalog as C
 import phrasings as P
-from basics import WEEKDAYS, nice, pool, resolve
+from basics import WEEKDAYS, date_words, nice, pool, resolve
 
 # How often each kind appears. Adds are what people do most; deletes need two steps, so they get more.
 MIX = [('add', 32), ('add_two', 8), ('add_rule', 6), ('missing', 7), ('list', 8), ('summary', 11),
@@ -10,7 +10,7 @@ MIX = [('add', 32), ('add_two', 8), ('add_rule', 6), ('missing', 7), ('list', 8)
 
 
 def when(ex):
-    return ex.rng.choice(pool(C.WHEN, ex.test)) if ex.rng.random() < 0.35 else ('', None)
+    return date_words(ex.rng) if ex.rng.random() < 0.35 else ('', None)
 
 
 def add_args(amount, cat, note, phrase):

@@ -30,6 +30,36 @@ def resolve(phrase, today):
     return found if found <= today else found.replace(year=today.year - 1)
 
 
+MONTH_WORDS = MONTHS + ['january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october',
+                       'november', 'december']
+
+
+def date_words(rng):
+    """(what the user says, what the model passes as date): numbers, weekdays and months drawn fresh each time,
+    so the model learns to copy them rather than pick from a list."""
+    r = rng.random()
+    if r < 0.15:
+        return rng.choice([(' today', None), (' this morning', None), (' tonight', None), (' this afternoon', None)])
+    if r < 0.35:
+        return rng.choice([(' yesterday', 'yesterday'), (' last night', 'yesterday'), (' day before yesterday', 'day before yesterday')])
+    if r < 0.5:
+        n = rng.randint(2, 9)
+        return f' {n} days ago', f'{n} days ago'
+    if r < 0.75:
+        day = rng.choice(WEEKDAYS).lower()
+        return (f' last {day}', f'last {day}') if rng.random() < 0.4 else (f' on {day}', day)
+    d, month = rng.randint(1, 28), rng.choice(MONTH_WORDS)
+    words = f'{d} {month}' if rng.random() < 0.6 else f'{month} {d}'
+    return f' on {words}', words
+
+
+def made_up_name(rng):
+    """A name no list contains (a shop, a café, a brand), so the note can only be right if it is copied."""
+    syllables = ['ka', 'lo', 'mi', 'ra', 'ven', 'zu', 'to', 'bel', 'nor', 'si', 'da', 'fen', 'lu', 'mar', 'po', 'ti', 'sha',
+                 'gro', 'vi', 'ne', 'qua', 'ber', 'tal', 'yo', 'rin', 'ko', 'dex', 'pi']
+    return ''.join(rng.choice(syllables) for _ in range(rng.randint(2, 3))).capitalize()
+
+
 def nice(x):
     """A round number near x: 1, 2 or 5 times a power of ten."""
     p = 10 ** math.floor(math.log10(x))
