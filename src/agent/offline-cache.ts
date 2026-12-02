@@ -16,9 +16,12 @@ export function progressReporter(post: (message: object) => void) {
   };
 }
 
-// Delete cached model files other than `keep`, such as the GPU copy after a fallback or an older download.
-export async function pruneModelFiles(keep: string) {
+// Delete cached files of other models, and this model's other weight files (such as the GPU copy after a
+// fallback). `keep` is the weight file in use (cacheKey in models.ts); its .onnx_data part is kept too.
+export async function pruneModelFiles(repo: string, keep: string) {
   const cache = await caches.open('transformers-cache');
-  const stale = (await cache.keys()).filter((r) => /\/model[\w]*\.onnx/.test(r.url) && !r.url.includes(`/${keep}`));
+  const otherModel = (url: string) => !url.includes(`/${repo}/`);
+  const otherWeights = (url: string) => /\/model[\w]*\.onnx/.test(url) && !url.includes(keep);
+  const stale = (await cache.keys()).filter((r) => otherModel(r.url) || otherWeights(r.url));
   await Promise.all(stale.map((request) => cache.delete(request)));
 }

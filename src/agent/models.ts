@@ -50,21 +50,54 @@ export async function fetchAvailableModels(key: string): Promise<Availability> {
 
 export type Device = 'webgpu' | 'wasm';
 
-export const OFFLINE_MODEL = {
-  id: 'onnx-community/Qwen3-0.6B-ONNX',
-  name: 'Qwen3-0.6B',
-  // GPU: q4f16. CPU: q8, smaller than q4 (919 MB) on the CPU, which matters on phones.
-  dtype: { webgpu: 'q4f16', wasm: 'q8' } as Record<Device, string>,
-  file: { webgpu: 'model_q4f16.onnx', wasm: 'model_quantized.onnx' } as Record<Device, string>,
-  // Approximate download sizes in MB (model file plus tokenizer).
-  sizeMbWebGPU: 585,
-  sizeMbWasm: 630,
+export type OfflineModelSpec = {
+  key: 'qwen' | 'functiongemma';
+  id: string; // Hugging Face repo
+  name: string;
+  format: 'qwen' | 'functiongemma'; // how prompts and calls are written (qwen-format.ts, functiongemma-format.ts)
+  dtype: Record<Device, string>;
+  file: Record<Device, string>;
+  sizeMb: Record<Device, number>; // approximate download, model file plus tokenizer
 };
+
+export const OFFLINE_MODELS: Record<OfflineModelSpec['key'], OfflineModelSpec> = {
+  qwen: {
+    key: 'qwen',
+    id: 'onnx-community/Qwen3-0.6B-ONNX',
+    name: 'Qwen3-0.6B',
+    format: 'qwen',
+    // GPU: q4f16. CPU: q8, smaller than q4 (919 MB) on the CPU, which matters on phones.
+    dtype: { webgpu: 'q4f16', wasm: 'q8' },
+    file: { webgpu: 'model_q4f16.onnx', wasm: 'model_quantized.onnx' },
+    sizeMb: { webgpu: 585, wasm: 630 },
+  },
+  // FunctionGemma 270M, fine-tuned on Hisaab's tools (training/ on the solution branch).
+  functiongemma: {
+    key: 'functiongemma',
+    id: 'theprogrammersingh/hisaab-functiongemma',
+    name: 'FunctionGemma 270M (Hisaab)',
+    format: 'functiongemma',
+    dtype: { webgpu: 'q4f16', wasm: 'q4f16' },
+    file: { webgpu: 'model_q4f16.onnx', wasm: 'model_q4f16.onnx' },
+    sizeMb: { webgpu: 450, wasm: 450 },
+  },
+};
+
+// Qwen until FunctionGemma wins the comparison. To try FunctionGemma before then, set localStorage
+// "hisaab.offlineModel" to "functiongemma" and reload.
+export function offlineModel(): OfflineModelSpec {
+  const chosen = typeof localStorage === 'undefined' ? null : localStorage.getItem('hisaab.offlineModel');
+  return chosen === 'functiongemma' ? OFFLINE_MODELS.functiongemma : OFFLINE_MODELS.qwen;
+}
+
+// How a model file appears in the browser cache's URLs: the repo and the file, so two models'
+// files with the same name never get mixed up.
+export const cacheKey = (spec: OfflineModelSpec, device: Device) => `${spec.id}/resolve/main/onnx/${spec.file[device]}`;
 
 export function hasWebGPU(): boolean {
   return typeof navigator !== 'undefined' && 'gpu' in navigator;
 }
 
 export function offlineDownloadMb(cpu = false): number {
-  return hasWebGPU() && !cpu ? OFFLINE_MODEL.sizeMbWebGPU : OFFLINE_MODEL.sizeMbWasm;
+  return offlineModel().sizeMb[hasWebGPU() && !cpu ? 'webgpu' : 'wasm'];
 }

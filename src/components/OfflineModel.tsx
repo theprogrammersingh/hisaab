@@ -1,7 +1,7 @@
 // The offline model manager: shows the size, downloads the model on a tap, and removes it again.
 // Concept: on-device AI. Download once at home, then the agent works with no internet at all.
 import { useState } from 'react';
-import { OFFLINE_MODEL, hasWebGPU, offlineDownloadMb } from '../agent/models';
+import { hasWebGPU, offlineDownloadMb, offlineModel } from '../agent/models';
 import { loadOfflineModel, removeOfflineModel, stopOfflineModel } from '../agent/offline-brain';
 import { offlineErrorText } from '../agent/offline-status';
 import { setPrefs, usePrefs } from '../lib/prefs';
@@ -47,7 +47,7 @@ export function OfflineModel() {
   return (
     <div>
       <p>
-        <strong>{OFFLINE_MODEL.name}</strong> <span className="muted">· about {offlineDownloadMb(offlineCpu)} MB</span>
+        <strong>{offlineModel().name}</strong> <span className="muted">· about {offlineDownloadMb(offlineCpu)} MB</span>
       </p>
       <p className="small muted">
         Runs in your browser with {gpu ? 'WebGPU' : 'WebAssembly, on the processor'}. Best on Wi-Fi, at home, before the event.

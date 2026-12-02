@@ -1,10 +1,19 @@
 // decide() for the offline brain: asks the model in its worker and turns its output into tool calls.
 // Concept: the brain is swappable. Same Decision shape as Gemini, so the loop doesn't change.
 import { getPrefs, setPrefs } from '../lib/prefs';
+import { dateFromWords } from './date-words';
+import { fgMessages, fgParse, fgTemplate } from './functiongemma-format';
+import { offlineModel } from './models';
 import { quickReply, resultReply } from './offline-replies';
 import { GPU_FAILED_TEXT, markModelLoading, offlineErrorText } from './offline-status';
 import { qwenMessages, qwenParse, qwenTemplate } from './qwen-format';
 import { BrainError, type Brain, type Declaration, type Decision, type Turn } from './types';
+
+// Each model's prompt format and output parser. keepSpecial: FunctionGemma's call markers are special tokens.
+const FORMATS = {
+  qwen: { messages: qwenMessages, template: qwenTemplate, parse: qwenParse, keepSpecial: false },
+  functiongemma: { messages: fgMessages, template: fgTemplate, parse: fgParse, keepSpecial: true },
+};
 
 type Pending = { resolve: (value: string) => void; reject: (error: Error) => void };
 let worker: Worker | null = null;
@@ -35,7 +44,7 @@ function ask(message: object): Promise<string> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    getWorker().postMessage({ ...message, id, cpu: Boolean(getPrefs().offlineCpu) });
+    getWorker().postMessage({ ...message, id, cpu: Boolean(getPrefs().offlineCpu), spec: offlineModel() });
   });
 }
 
@@ -93,6 +102,16 @@ function currentExchange(contents: Turn[]): Turn[] {
 
 const textDecision = (text: string): Decision => ({ kind: 'text', text, turn: { role: 'model', parts: [{ text }] } });
 
+// A small model may pass the user's own words ("yesterday"); the tools want YYYY-MM-DD.
+function withDates(decision: Decision): Decision {
+  if (decision.kind !== 'calls') return decision;
+  for (const call of decision.calls) {
+    const date = call.args.date;
+    if (typeof date === 'string') call.args.date = dateFromWords(date) ?? date; // unknown words: the tool explains
+  }
+  return decision; // the turn shares these args objects, so the trace shows the real dates too
+}
+
 async function decide(contents: Turn[], declarations: Declaration[], system: string, onPhase?: (text: string) => void): Promise<Decision> {
   const last = contents[contents.length - 1];
   // After add or delete, confirm in plain words: a second pass of the model would take as long as the first.
@@ -104,8 +123,10 @@ async function decide(contents: Turn[], declarations: Declaration[], system: str
       await loadOfflineModel((loaded, total) => total && onPhase?.(`Loading the offline model… ${Math.round((loaded / total) * 100)}%`));
       onPhase?.(offlineBrain.thinking);
     }
-    const messages = qwenMessages(currentExchange(contents), system);
-    const decision = qwenParse(await ask({ type: 'generate', messages, template: qwenTemplate(declarations), keepSpecial: false, maxTokens: 128 }));
+    const format = FORMATS[offlineModel().format];
+    const messages = format.messages(currentExchange(contents), system);
+    const request = { type: 'generate', messages, template: format.template(declarations), keepSpecial: format.keepSpecial, maxTokens: 128 };
+    const decision = withDates(format.parse(await ask(request)));
     // Words after a list or a total: show the tool's real numbers rather than the model's version.
     return decision.kind === 'text' ? textDecision(resultReply(last) ?? decision.text) : decision;
   } catch (err) {
