@@ -69,11 +69,23 @@ export function Settings() {
       </div>
 
       <footer className={styles.footer}>
-        <picture>
-          <source srcSet={`${base}bpn/bpn-horizontal-on-light.svg`} media="(prefers-color-scheme: light)" />
-          <img src={`${base}bpn/bpn-horizontal-on-dark.svg`} alt="Be Programming Nerd" width="168" height="34" loading="lazy" />
-        </picture>
-        <p className="tagline">succeed &amp; help others succeed</p>
+        <div className={styles.credit}>
+          <p className="label">Developed by</p>
+          <a href="https://programmersingh.dev" target="_blank" rel="noreferrer">
+            <picture>
+              <source srcSet={`${base}brand/programmersingh-on-light.svg`} media="(prefers-color-scheme: light)" />
+              <img src={`${base}brand/programmersingh-on-dark.svg`} alt="programmersingh" width="181" height="40" loading="lazy" />
+            </picture>
+          </a>
+        </div>
+        <div className={styles.credit}>
+          <p className="label">Powered by</p>
+          <picture>
+            <source srcSet={`${base}bpn/bpn-horizontal-on-light.svg`} media="(prefers-color-scheme: light)" />
+            <img src={`${base}bpn/bpn-horizontal-on-dark.svg`} alt="Be Programming Nerd" width="168" height="34" loading="lazy" />
+          </picture>
+          <p className="tagline">succeed &amp; help others succeed</p>
+        </div>
         <p className="small muted">
           <a href={base}>About Hisaab</a> · <a href="https://github.com/theprogrammersingh/hisaab">Source code</a>
         </p>

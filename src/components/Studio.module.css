@@ -6,6 +6,8 @@
 .presets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .presets [aria-pressed='true'] { border-color: var(--tie-blue); color: var(--tie-blue-text); }
 .count { justify-self: end; }
+.note { color: var(--warning); }
+.card textarea:disabled, .presets .chip:disabled { opacity: 0.6; cursor: not-allowed; }
 .toolHead { display: flex; align-items: center; gap: var(--space-3); }
 .toolName { color: var(--ink); font-weight: 500; font-size: 15px; background: none; border: 0; padding: 0; }
 .risky { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--warning); }

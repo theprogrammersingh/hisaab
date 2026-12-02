@@ -10,28 +10,24 @@ import { BrainError, type TraceEvent, type Turn } from '../agent/types';
 import { getStudio, isToolEnabled } from '../lib/studio';
 import { usePrefs } from '../lib/prefs';
 import { AI_STUDIO_URL } from '../lib/key';
-import { askToConfirm } from './ConfirmSheet';
+import { askToConfirm, cancelConfirm } from './ConfirmSheet';
 import { Icon, Robot } from './Icons';
+import { Composer } from './Composer';
 import { Loader } from './Loader';
+import { ToolCards } from './ToolCards';
 import { Trace } from './Trace';
 import styles from './Chat.module.css';
 
-type Message = { id: number; role: 'user' | 'agent'; text: string; trace?: TraceEvent[]; error?: BrainError['kind'] };
+type Message = {
+  id: number; role: 'user' | 'agent'; text: string; trace?: TraceEvent[]; error?: BrainError['kind']; stopped?: boolean;
+};
 
-const SUGGESTIONS = [
-  'I paid 120 for a bus yesterday',
-  'How much did I spend on food?',
-  'Delete the momo one',
-  'Add some money',
-  'Add 250 for lunch',
-];
-
-export function Chat({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function Chat({ onOpenSettings, onOpenExpenses }: { onOpenSettings: () => void; onOpenExpenses: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState('');
   const history = useRef<Turn[]>([]); // the conversation the brain sees, kept for follow-ups
+  const stopper = useRef<AbortController | null>(null); // Stop aborts the request in progress
   const end = useRef<HTMLDivElement>(null);
   const { brain } = usePrefs();
 
@@ -47,25 +43,30 @@ export function Chat({ onOpenSettings }: { onOpenSettings: () => void }) {
     const text = raw.trim();
     if (!text || busy) return;
     addMessage({ role: 'user', text });
-    setInput('');
     setBusy(true);
     let trace: TraceEvent[] = [];
     const studio = getStudio(); // Studio changes apply from the next message
+    const controller = new AbortController();
+    stopper.current = controller;
+    controller.signal.addEventListener('abort', cancelConfirm); // an open "Are you sure?" sheet counts as no
     try {
       const result = await runAgent(history.current, text, {
         brain: brain === 'offline' ? offlineBrain : geminiBrain,
         declarations: activeDeclarations(studio),
-        system: systemInstruction(studio.persona),
+        // The persona is for Gemini: the small on-device model was trained in English, without one.
+        system: systemInstruction(brain === 'offline' ? '' : studio.persona),
         guard: { isEnabled: isToolEnabled, confirm: askToConfirm },
         onTrace: (latest) => (trace = latest),
         onPhase: setPhase,
+        signal: controller.signal,
       });
       history.current = result.history;
-      addMessage({ role: 'agent', text: result.reply, trace: result.trace });
+      addMessage({ role: 'agent', text: result.reply, trace: result.trace, stopped: result.stopped });
     } catch (err) {
       const error = err instanceof BrainError ? err : new BrainError('Something went wrong. Please try again.');
       addMessage({ role: 'agent', text: error.message, trace, error: error.kind });
     } finally {
+      stopper.current = null;
       setBusy(false);
       setPhase('');
     }
@@ -93,7 +94,7 @@ export function Chat({ onOpenSettings }: { onOpenSettings: () => void }) {
           </div>
         )}
         {messages.map((m) => (
-          <div key={m.id} className={`${styles.bubble} ${styles[m.role]} ${m.error ? styles.error : ''}`}>
+          <div key={m.id} className={`${styles.bubble} ${styles[m.role]} ${m.error ? styles.error : ''} ${m.stopped ? styles.stopped : ''}`}>
             {m.error && <Icon name="error" className={`icon ${styles.errorIcon}`} />}
             <p>{m.text}</p>
             {m.error === 'key' && (
@@ -102,6 +103,7 @@ export function Chat({ onOpenSettings }: { onOpenSettings: () => void }) {
                 <button className={styles.linkButton} onClick={onOpenSettings}>Open Settings</button>
               </p>
             )}
+            {m.trace && <ToolCards trace={m.trace} onOpenExpenses={onOpenExpenses} />}
             {m.trace && <Trace trace={m.trace} />}
           </div>
         ))}
@@ -113,22 +115,7 @@ export function Chat({ onOpenSettings }: { onOpenSettings: () => void }) {
         <div ref={end} />
       </div>
 
-      <div className={styles.composer}>
-        <div className={styles.chips} aria-label="Suggestions">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} className="chip" onClick={() => send(s)} disabled={busy}>
-              {s}
-            </button>
-          ))}
-        </div>
-        <form className={styles.form} onSubmit={(e) => (e.preventDefault(), send(input))}>
-          <label htmlFor="message" className="visually-hidden">Message</label>
-          <input id="message" value={input} onChange={(e) => setInput(e.target.value)} placeholder="I paid 250 for lunch…" autoComplete="off" enterKeyHint="send" />
-          <button className={`btn btn-primary ${styles.send}`} disabled={busy || !input.trim()} aria-label={busy ? 'Working' : 'Send'}>
-            {busy ? <span className={styles.spinner} /> : <Icon name="send" />}
-          </button>
-        </form>
-      </div>
+      <Composer busy={busy} onSend={send} onStop={() => stopper.current?.abort()} />
     </section>
   );
 }

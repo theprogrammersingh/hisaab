@@ -6,6 +6,7 @@ import { runTool, type Guard } from './tools';
 export const MAX_STEPS = 6;
 export const MAX_TURNS = 30;
 export const STEP_LIMIT_MESSAGE = 'I stopped after too many steps. Please try a simpler request.';
+export const STOPPED_MESSAGE = 'Stopped.';
 
 export type LoopSetup = {
   brain: Brain;
@@ -14,21 +15,27 @@ export type LoopSetup = {
   guard: Guard;
   onTrace: (trace: TraceEvent[]) => void; // called whenever the trace changes
   onPhase: (text: string) => void; // the loader's line: "Asking Gemini…", "Running addExpense…"
+  signal?: AbortSignal; // fires when the user taps Stop
 };
 
-export type LoopResult = { reply: string; history: Turn[]; trace: TraceEvent[] };
+export type LoopResult = { reply: string; history: Turn[]; trace: TraceEvent[]; stopped?: boolean };
 
 export async function runAgent(history: Turn[], userText: string, setup: LoopSetup): Promise<LoopResult> {
-  const { brain, declarations, system, guard, onTrace, onPhase } = setup;
+  const { brain, declarations, system, guard, onTrace, onPhase, signal } = setup;
   // 1. Add the user's message to the conversation.
   const contents: Turn[] = [...history, { role: 'user', parts: [{ text: userText }] }];
   const trace: TraceEvent[] = [];
   const update = () => onTrace([...trace]);
+  const stop = () => finish(contents, trace, update, STOPPED_MESSAGE, 'Stopped by you.');
 
   for (let step = 1; step <= MAX_STEPS; step++) {
-    // 2. Ask the current brain to decide.
+    // 2. Ask the current brain to decide. Stop drops whatever it was about to say.
     onPhase(brain.thinking);
-    const decision = await brain.decide(contents, declarations, system, onPhase);
+    const decision = await brain.decide(contents, declarations, system, onPhase, signal).catch((err) => {
+      if (signal?.aborted) return null;
+      throw err;
+    });
+    if (!decision || signal?.aborted) return stop();
     contents.push(decision.turn); // kept exactly as the brain returned it
 
     // 3. Text: that's the answer. Stop.
@@ -37,18 +44,28 @@ export async function runAgent(history: Turn[], userText: string, setup: LoopSet
     }
 
     // 4. Tool calls: run each one in the browser, record it, and send the results back.
+    // After Stop, the calls not yet run get a "stopped" result, so every call still has its answer.
     const responses = [];
     for (const call of decision.calls) {
-      responses.push({ functionResponse: await runOne(call, guard, trace, update, onPhase) });
+      const response = signal?.aborted
+        ? { id: call.id, name: call.name, response: { error: 'The user stopped this request.' } }
+        : await runOne(call, guard, trace, update, onPhase);
+      responses.push({ functionResponse: response });
     }
     contents.push({ role: 'user', parts: responses });
+    if (signal?.aborted) return stop();
   }
 
   // 5. Too many steps: stop rather than loop forever.
-  trace.push({ kind: 'stop', message: `Stopped after ${MAX_STEPS} steps.` });
+  return finish(contents, trace, update, STEP_LIMIT_MESSAGE, `Stopped after ${MAX_STEPS} steps.`);
+}
+
+// Ends the turn with a short reply of our own, so the history stays a valid conversation.
+function finish(contents: Turn[], trace: TraceEvent[], update: () => void, reply: string, why: string): LoopResult {
+  trace.push({ kind: 'stop', message: why });
   update();
-  contents.push({ role: 'model', parts: [{ text: STEP_LIMIT_MESSAGE }] });
-  return { reply: STEP_LIMIT_MESSAGE, history: trimHistory(contents), trace };
+  contents.push({ role: 'model', parts: [{ text: reply }] });
+  return { reply, history: trimHistory(contents), trace, stopped: reply === STOPPED_MESSAGE };
 }
 
 async function runOne(call: ToolCall, guard: Guard, trace: TraceEvent[], update: () => void, onPhase: (t: string) => void) {

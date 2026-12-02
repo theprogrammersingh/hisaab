@@ -26,6 +26,11 @@ export function askToConfirm(name: string, change: string): Promise<boolean> {
   });
 }
 
+// Stop while the sheet is open counts as "no".
+export function cancelConfirm() {
+  current?.answer(false);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);

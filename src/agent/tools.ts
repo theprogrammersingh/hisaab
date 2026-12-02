@@ -6,7 +6,8 @@ import * as store from '../lib/store';
 // We validate every argument here because the model's output is untrusted.
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 const isCategory = (value: string): value is Category => (CATEGORIES as readonly string[]).includes(value);
-const brief = ({ id, amount, category, note, date }: Expense) => ({ id, amount, category, note, date });
+// Models get the short id: 8 characters copy back reliably, a full UUID often doesn't.
+const brief = ({ id, amount, category, note, date }: Expense) => ({ id: store.shortId(id), amount, category, note, date });
 
 function addExpense(args: Args): ToolResult {
   const amount = Number(args.amount);
@@ -32,7 +33,8 @@ function listExpenses(args: Args): ToolResult {
 
 function deleteExpense(args: Args): ToolResult {
   const id = String(args.id ?? '');
-  const deleted = store.removeExpense(id);
+  const found = store.findExpense(id);
+  const deleted = found && store.removeExpense(found.id);
   if (!deleted) return { error: `No expense has the id "${id}". Call listExpenses to find the right id.` };
   return { ok: true, deleted: brief(deleted) };
 }
@@ -61,7 +63,7 @@ async function shareSummary(args: Args): Promise<ToolResult> {
 
 // The exact change, in words, for the confirmation sheet. null means "nothing to confirm".
 function previewDelete(args: Args): string | null {
-  const e = store.getExpenses().find((x) => x.id === String(args.id ?? ''));
+  const e = store.findExpense(String(args.id ?? ''));
   return e ? `Delete “${e.note}”, ${store.formatRs(e.amount)} (${e.category}, ${store.formatDay(e.date)})` : null;
 }
 

@@ -7,7 +7,7 @@ import { offlineModel } from './models';
 import { quickReply, resultReply } from './offline-replies';
 import { GPU_FAILED_TEXT, markModelLoading, offlineErrorText } from './offline-status';
 import { qwenMessages, qwenParse, qwenTemplate } from './qwen-format';
-import { BrainError, type Brain, type Declaration, type Decision, type Turn } from './types';
+import { BrainError, stoppedError, type Brain, type Declaration, type Decision, type Turn } from './types';
 
 // Each model's prompt format and output parser. keepSpecial: FunctionGemma's call markers are special tokens.
 const FORMATS = {
@@ -40,13 +40,24 @@ function getWorker(): Worker {
   return worker;
 }
 
-function ask(message: object): Promise<string> {
+// Stop ends the model's reply early in the worker, and this request stops waiting for it.
+function ask(message: object, signal?: AbortSignal): Promise<string> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(stoppedError());
     pending.set(id, { resolve, reject });
     getWorker().postMessage({ ...message, id, cpu: Boolean(getPrefs().offlineCpu), spec: offlineModel() });
+    signal?.addEventListener('abort', () => {
+      if (!pending.delete(id)) return;
+      getWorker().postMessage({ type: 'interrupt', id });
+      reject(stoppedError());
+    }, { once: true });
   });
 }
+
+// Rejects when Stop is tapped: a model that is still loading carries on in the background.
+const whenStopped = (signal?: AbortSignal) =>
+  new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(stoppedError()), { once: true }));
 
 // One tab at a time: two copies of the model don't fit in a phone's memory.
 let releaseLock: (() => void) | null = null;
@@ -112,7 +123,9 @@ function withDates(decision: Decision): Decision {
   return decision; // the turn shares these args objects, so the trace shows the real dates too
 }
 
-async function decide(contents: Turn[], declarations: Declaration[], system: string, onPhase?: (text: string) => void): Promise<Decision> {
+async function decide(
+  contents: Turn[], declarations: Declaration[], system: string, onPhase?: (text: string) => void, signal?: AbortSignal,
+): Promise<Decision> {
   const last = contents[contents.length - 1];
   // After add or delete, confirm in plain words: a second pass of the model would take as long as the first.
   const quick = quickReply(last);
@@ -120,13 +133,14 @@ async function decide(contents: Turn[], declarations: Declaration[], system: str
   try {
     if (!ready) {
       onPhase?.('Loading the offline model…');
-      await loadOfflineModel((loaded, total) => total && onPhase?.(`Loading the offline model… ${Math.round((loaded / total) * 100)}%`));
+      const progress = (loaded: number, total: number) => total && onPhase?.(`Loading the offline model… ${Math.round((loaded / total) * 100)}%`);
+      await Promise.race([loadOfflineModel(progress), whenStopped(signal)]);
       onPhase?.(offlineBrain.thinking);
     }
     const format = FORMATS[offlineModel().format];
     const messages = format.messages(currentExchange(contents), system);
     const request = { type: 'generate', messages, template: format.template(declarations), keepSpecial: format.keepSpecial, maxTokens: 128 };
-    const decision = withDates(format.parse(await ask(request)));
+    const decision = withDates(format.parse(await ask(request, signal)));
     // Words after a list or a total: show the tool's real numbers rather than the model's version.
     return decision.kind === 'text' ? textDecision(resultReply(last) ?? decision.text) : decision;
   } catch (err) {

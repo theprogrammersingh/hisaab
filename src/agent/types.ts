@@ -50,8 +50,10 @@ export type Decision =
 export type Brain = {
   id: 'gemini' | 'offline';
   thinking: string; // the loader line while this brain decides
-  // onPhase lets a brain update the loader line, e.g. while the offline model loads.
-  decide: (contents: Turn[], declarations: Declaration[], system: string, onPhase?: (text: string) => void) => Promise<Decision>;
+  // onPhase lets a brain update the loader line, e.g. while the offline model loads. signal fires on Stop.
+  decide: (
+    contents: Turn[], declarations: Declaration[], system: string, onPhase?: (text: string) => void, signal?: AbortSignal,
+  ) => Promise<Decision>;
 };
 
 export type CallStatus = 'running' | 'done' | 'error' | 'blocked' | 'declined';
@@ -61,9 +63,12 @@ export type TraceEvent =
 
 // A brain error the chat can show as a friendly message.
 export class BrainError extends Error {
-  kind: 'key' | 'network' | 'model' | 'rate' | 'offline' | 'other';
+  kind: 'key' | 'network' | 'model' | 'rate' | 'offline' | 'stopped' | 'other';
   constructor(message: string, kind: BrainError['kind'] = 'other') {
     super(message);
     this.kind = kind;
   }
 }
+
+// What a brain throws when the user taps Stop while it is thinking.
+export const stoppedError = () => new BrainError('Stopped.', 'stopped');
