@@ -48,6 +48,8 @@ Each workshop idea lives in exactly one file.
 | The screens | [`src/components/`](src/components/) |
 | Design tokens (Be Programming Nerd design system) | [`src/styles/tokens.css`](src/styles/tokens.css) |
 | Offline app shell | [`public/sw.js`](public/sw.js) |
+| Update prompt ("A new version is ready") | [`src/lib/update.ts`](src/lib/update.ts) |
+| Install prompt for every browser | [`src/lib/platform.ts`](src/lib/platform.ts), [`src/components/InstallSheet.tsx`](src/components/InstallSheet.tsx) |
 
 ```
 User message

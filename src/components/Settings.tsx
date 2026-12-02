@@ -1,16 +1,15 @@
-// Settings: your Gemini key and model, the brain switch, the offline model, installing, and your data.
+// Settings: your Gemini key and model, the brain switch, the offline model, the app itself, and your data.
 // Concept: one place for everything that stays on this device, including the key.
-import { useEffect, useState } from 'react';
 import { useKey } from '../lib/key';
 import { setPrefs, usePrefs, type BrainId } from '../lib/prefs';
 import { resetSampleData } from '../lib/store';
+import { AppCard } from './AppCard';
 import { Icon, type IconName } from './Icons';
 import { KeyForm } from './KeySetup';
 import { ModelPicker, useModels } from './ModelPicker';
 import { OfflineModel } from './OfflineModel';
 import styles from './Settings.module.css';
 
-type InstallPrompt = Event & { prompt: () => Promise<void> };
 const BRAINS: { id: BrainId; label: string; icon: IconName }[] = [
   { id: 'gemini', label: 'Gemini (online)', icon: 'cloud' },
   { id: 'offline', label: 'On-device (offline)', icon: 'cpu' },
@@ -19,15 +18,7 @@ const BRAINS: { id: BrainId; label: string; icon: IconName }[] = [
 export function Settings() {
   const prefs = usePrefs();
   const [models, retryModels] = useModels(useKey());
-  const [install, setInstall] = useState<InstallPrompt | null>(null);
   const base = import.meta.env.BASE_URL;
-
-  // Chrome offers "install" through this event; we show our own button for it.
-  useEffect(() => {
-    const capture = (event: Event) => (event.preventDefault(), setInstall(event as InstallPrompt));
-    window.addEventListener('beforeinstallprompt', capture);
-    return () => window.removeEventListener('beforeinstallprompt', capture);
-  }, []);
 
   return (
     <section className={styles.settings} aria-labelledby="settings-title">
@@ -63,15 +54,7 @@ export function Settings() {
         <OfflineModel />
       </div>
 
-      {install && (
-        <div className={styles.card}>
-          <h3>Install Hisaab</h3>
-          <p className="small muted">Add Hisaab to your home screen. It opens full screen, like an app.</p>
-          <button className="btn" onClick={() => install.prompt().then(() => setInstall(null))}>
-            <Icon name="download" /> Add to home screen
-          </button>
-        </div>
-      )}
+      <AppCard />
 
       <div className={styles.card}>
         <h3>Your data</h3>

@@ -1,8 +1,10 @@
-// Starts the React app and registers the service worker that makes it work offline.
+// Starts the React app, the service worker (offline and updates) and the install prompt.
 // Concept: a PWA. After the first visit the app shell opens straight from the cache.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { countVisit } from './lib/install';
+import { startUpdates } from './lib/update';
 import './styles/tokens.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -11,10 +13,6 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
-      // No service worker (for example in a private window): the app still works online.
-    });
-  });
-}
+// Register the service worker and watch for new versions; count this launch for the install banner.
+startUpdates();
+countVisit();

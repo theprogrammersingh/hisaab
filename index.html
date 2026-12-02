@@ -169,7 +169,7 @@
 
     <script>
       if ('%MODE%' === 'production' && 'serviceWorker' in navigator) {
-        addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+        addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {}); });
       }
     </script>
   </body>
