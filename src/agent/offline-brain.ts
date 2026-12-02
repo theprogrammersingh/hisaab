@@ -1,6 +1,7 @@
 // decide() for the offline brain: asks the Qwen3 worker and turns its <tool_call> blocks into calls.
 // Concept: the brain is swappable. Same Decision shape as Gemini, so the loop doesn't change.
 import { getPrefs, setPrefs } from '../lib/prefs';
+import { quickReply } from './offline-replies';
 import { BrainError, type Brain, type Declaration, type Decision, type ToolCall, type Turn } from './types';
 
 export const OFFLINE_FAILED = "The offline model couldn't work that out. Try a simpler request or switch to Gemini.";
@@ -32,7 +33,8 @@ function getWorker(): Worker {
   if (worker) return worker;
   worker = new Worker(new URL('./offline.worker.ts', import.meta.url), { type: 'module' });
   worker.addEventListener('message', (event: MessageEvent) => {
-    const { type, id, text, message, loaded, total } = event.data;
+    const { type, id, text, message, loaded, total, file } = event.data;
+    if (type === 'loaded' && file) setPrefs({ offlineFile: file });
     if (type === 'progress') progressListeners.forEach((listener) => listener(loaded, total));
     // WebGPU failed here: use the CPU from now on, on this device.
     if (type === 'gpu-failed') setPrefs({ offlineCpu: true });
@@ -62,6 +64,19 @@ export async function loadOfflineModel(onProgress?: (loaded: number, total: numb
   } finally {
     if (onProgress) progressListeners.delete(onProgress);
   }
+}
+
+// The downloaded files can change (a newer app version, or the GPU-to-CPU switch). If the file this
+// device needs isn't cached, ask for a download in Settings rather than starting one mid-chat.
+export async function checkOfflineFiles(): Promise<void> {
+  const { offlineReady, offlineFile, offlineCpu, brain } = getPrefs();
+  if (!offlineReady || !('caches' in window)) return;
+  // Downloads from before this check didn't record the file: accept either current one.
+  const wanted = offlineFile ? [offlineFile] : offlineCpu ? ['model_quantized.onnx'] : ['model_q4f16.onnx', 'model_quantized.onnx'];
+  const urls = (await (await caches.open('transformers-cache')).keys()).map((request) => request.url);
+  const found = wanted.find((file) => urls.some((url) => url.endsWith(`/${file}`)));
+  if (found) setPrefs({ offlineFile: found });
+  else setPrefs({ offlineReady: false, brain: brain === 'offline' ? 'gemini' : brain });
 }
 
 export async function removeOfflineModel(): Promise<void> {
@@ -115,6 +130,9 @@ async function decide(contents: Turn[], declarations: Declaration[], system: str
     type: 'function',
     function: { name: d.name, description: d.description, parameters: d.parametersJsonSchema },
   }));
+  // After add or delete, confirm in plain words: a second pass of the model would take as long as the first.
+  const quick = quickReply(contents[contents.length - 1]);
+  if (quick) return { kind: 'text', text: quick, turn: { role: 'model', parts: [{ text: quick }] } };
   try {
     await loadOfflineModel();
     return parseOutput(await ask({ type: 'generate', messages: toMessages(contents, system), tools }));

@@ -138,7 +138,7 @@ self.addEventListener('message', async (event: MessageEvent) => {
   try {
     if (type === 'load') {
       await load({ cpu, allowFallback });
-      post({ type: 'loaded', id, device });
+      post({ type: 'loaded', id, device, file: FILE[device] });
     } else if (type === 'generate') {
       post({ type: 'result', id, text: await generate(messages, tools, { cpu, allowFallback: false }) });
     }
