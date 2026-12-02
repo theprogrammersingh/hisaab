@@ -1,7 +1,7 @@
 // Offline model health: readable error messages, the downloaded-files check, and crash detection.
 // Concept: on-device AI fails in device-shaped ways (memory, drivers). Say what happened and what to do.
 import { getPrefs, setPrefs } from '../lib/prefs';
-import { OFFLINE_MODEL } from './models';
+import { cacheKey, offlineModel } from './models';
 
 export const OFFLINE_FAILED = "The offline model couldn't work that out. Try a simpler request or switch to Gemini.";
 export const GPU_FAILED_TEXT =
@@ -51,13 +51,12 @@ export function detectModelCrash() {
 // The model files can change (a newer app version, or the GPU-to-CPU switch). If the file this device
 // needs isn't cached, ask for a download in Settings rather than starting one mid-chat.
 export async function checkOfflineFiles(): Promise<void> {
-  const { offlineReady, offlineFile, offlineCpu, brain } = getPrefs();
+  const { offlineReady, offlineCpu, brain } = getPrefs();
   if (!offlineReady || !('caches' in window)) return;
-  const { webgpu, wasm } = OFFLINE_MODEL.file;
-  // Downloads from before this check didn't record the file: accept either current one.
-  const wanted = offlineFile ? [offlineFile] : offlineCpu ? [wasm] : [webgpu, wasm];
+  const spec = offlineModel();
+  const wanted = offlineCpu ? [cacheKey(spec, 'wasm')] : [cacheKey(spec, 'webgpu'), cacheKey(spec, 'wasm')];
   const urls = (await (await caches.open('transformers-cache')).keys()).map((request) => request.url);
-  const found = wanted.find((file) => urls.some((url) => url.includes(`/${file}`)));
+  const found = wanted.find((key) => urls.some((url) => url.includes(key)));
   if (found) setPrefs({ offlineFile: found });
   else setPrefs({ offlineReady: false, brain: brain === 'offline' ? 'gemini' : brain });
 }
