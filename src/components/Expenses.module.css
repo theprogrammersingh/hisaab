@@ -1,6 +1,6 @@
 /* Expenses: a plain list separated by lines, newest at the top. */
 .panel { display: grid; gap: var(--space-4); align-content: start; }
-.header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.header { display: flex; align-items: flex-end; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); }
 .total { display: grid; justify-items: end; }
 .total strong { font-size: 24px; line-height: 32px; font-variant-numeric: tabular-nums; }
 .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
@@ -13,7 +13,12 @@
 .new { animation: slide-in var(--slow) var(--ease); }
 .leaving { opacity: 0; transform: scaleY(0.4); }
 @keyframes slide-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
-.main { min-width: 0; }
+.title { display: flex; align-items: center; gap: var(--space-3); }
+.main {
+  display: grid; min-width: 0; padding: var(--space-1) 0; text-align: left; font: inherit; color: inherit;
+  background: none; border: 0; cursor: pointer; border-radius: var(--radius-sm);
+}
+.main:focus-visible { outline: 2px solid var(--tie-blue); outline-offset: 2px; }
 .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 12px; line-height: 18px; }
 .amount { font-weight: 700; font-variant-numeric: tabular-nums; }

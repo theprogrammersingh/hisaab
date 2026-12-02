@@ -1,21 +1,20 @@
 // The bottom of the chat: suggestion chips, the message box, and Send (which turns into Stop while the agent works).
 // Concept: the user stays in control. A request that takes too long, or went wrong, can be stopped.
 import { useState } from 'react';
+import { useExpenses } from '../lib/store';
 import { Icon } from './Icons';
 import styles from './Chat.module.css';
 
-const SUGGESTIONS = [
-  'I paid 120 for a bus yesterday',
-  'How much did I spend on food?',
-  'Delete the momo one',
-  'Add some money',
-  'Add 250 for lunch',
-];
+// With nothing saved, only ways to add make sense; questions and deletes come once there is something to ask about.
+const ADD = ['I paid 120 for a bus yesterday', 'Add 250 for lunch', 'Spent 80 on tea today', 'Add some money'];
+const ASK = ['How much did I spend on food?', 'Show my expenses', 'Delete my last expense'];
+const ALL = [ADD[0], ASK[0], ASK[1], ADD[1], ASK[2], ADD[3]];
 
 type Props = { busy: boolean; onSend: (text: string) => void; onStop: () => void };
 
 export function Composer({ busy, onSend, onStop }: Props) {
   const [input, setInput] = useState('');
+  const suggestions = useExpenses().length ? ALL : ADD;
 
   function send(text: string) {
     if (busy || !text.trim()) return;
@@ -26,7 +25,7 @@ export function Composer({ busy, onSend, onStop }: Props) {
   return (
     <div className={styles.composer}>
       <div className={styles.chips} aria-label="Suggestions">
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <button key={s} className="chip" onClick={() => send(s)} disabled={busy}>
             {s}
           </button>

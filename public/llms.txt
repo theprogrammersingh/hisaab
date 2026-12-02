@@ -9,6 +9,7 @@ Key facts:
 - Online brain: Google Gemini (default model gemini-3.8-flash), called directly from the browser with function calling through @google/genai.
 - Offline brain (beta): FunctionGemma 270M fine-tuned for Hisaab (programmersingh/hisaab-functiongemma, ONNX q4f16) in a Web Worker with Transformers.js, on WebGPU or WebAssembly. Only partly trained so far, so it makes mistakes. Downloaded only when the user taps "Download for offline use". Qwen3-0.6B remains available with localStorage hisaab.offlineModel = qwen.
 - Chat: each tool result shows as a live card under the reply (added expense with Undo, list with delete buttons, deleted expense with Undo, shared text). A Stop button cancels a running request.
+- Expenses screen: add, edit and delete expenses by hand. A new install starts with an empty list.
 - Tools: addExpense, listExpenses, deleteExpense (asks the user first), getSummary, shareSummary (asks the user first).
 - The agent loop runs at most 6 steps per message. Every tool call, its arguments and its result are shown in a trace under the reply.
 - Data stays on the device. In Gemini mode the conversation goes to Google's Gemini API under the user's key; in On-device mode nothing leaves the device.
