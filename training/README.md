@@ -12,6 +12,7 @@ It isn't tied to Hisaab or to Nepal. Each training chat imagines an app: its nam
 | `make_dataset.py` | Builds `train` (6,000 chats), `dev` and `test` sets. Dev and test use only items, wordings, system prompts, tool descriptions, a category list and tool names that training never sees. |
 | `finetune_functiongemma.ipynb` | Colab notebook: scores the base model, fine-tunes it, scores it again and pushes the weights to Hugging Face. |
 | `to_onnx.py` | Puts the trained weights into onnx-community's `q4f16` browser graph. `--check` with the base weights must rebuild the original file exactly. |
+| `IMPROVING_ACCURACY.md` | Where the model goes wrong today (v2: 58.5% in the browser) and the plan to get it above 80%. |
 | `eval_onnx.mjs` | Scores the browser file on the test set in Node, with the app's own parser (`node training/eval_onnx.mjs MODEL test.jsonl [LIMIT] [WRONG_JSONL]`). |
 
 The order: change the tools in the app, run `export-tools.mjs`, run the notebook in Colab, then `to_onnx.py` and upload the result next to the weights. Last, set `revision` in `src/agent/models.ts` to the upload's commit, so devices with the old model download the new one.
