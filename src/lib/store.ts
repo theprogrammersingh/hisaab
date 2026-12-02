@@ -25,9 +25,9 @@ export function formatDay(date: string): string {
 
 function sampleExpenses(): Expense[] {
   return [
-    { id: 'momo1', amount: 180, category: 'food', note: 'Momo', date: localDate(), createdAt: 3 },
-    { id: 'taxi1', amount: 450, category: 'travel', note: 'Taxi to Thamel', date: localDate(-1), createdAt: 2 },
-    { id: 'chiya1', amount: 40, category: 'food', note: 'Chiya', date: localDate(-1), createdAt: 1 },
+    { id: newId(), amount: 180, category: 'food', note: 'Momo', date: localDate(), createdAt: 3 },
+    { id: newId(), amount: 450, category: 'travel', note: 'Taxi to Thamel', date: localDate(-1), createdAt: 2 },
+    { id: newId(), amount: 40, category: 'food', note: 'Chiya', date: localDate(-1), createdAt: 1 },
   ];
 }
 
@@ -47,9 +47,21 @@ export function onExpenseChange(listener: (change: Change) => void) {
   return () => void changeListeners.delete(listener);
 }
 
-// Short ids are easy for a model to copy back exactly.
+// A UUID never repeats. Models see only its first 8 characters (shortId), which are easy to copy back
+// exactly; findExpense turns those back into the expense.
 function newId(): string {
-  return Math.random().toString(36).slice(2, 8);
+  return crypto.randomUUID();
+}
+
+export const shortId = (id: string) => id.slice(0, 8);
+
+// An exact id, or the one expense whose id starts with this text. null when none or several match.
+export function findExpense(idOrPrefix: string): Expense | null {
+  const all = expenses.get();
+  const exact = all.find((e) => e.id === idOrPrefix);
+  if (exact || idOrPrefix.length < 4) return exact ?? null;
+  const matches = all.filter((e) => e.id.startsWith(idOrPrefix));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export function addExpense(input: Omit<Expense, 'id' | 'createdAt'>): Expense {
@@ -59,12 +71,26 @@ export function addExpense(input: Omit<Expense, 'id' | 'createdAt'>): Expense {
   return expense;
 }
 
+// Deleted this session, so Undo can bring them back exactly as they were.
+const trash = new Map<string, Expense>();
+
 export function removeExpense(id: string): Expense | null {
   const found = expenses.get().find((e) => e.id === id) ?? null;
   if (!found) return null;
+  trash.set(found.id, found);
   expenses.set(expenses.get().filter((e) => e.id !== id));
   changeListeners.forEach((listener) => listener({ kind: 'deleted', expense: found }));
   return found;
+}
+
+// Undo for a delete (full or short id): the same expense comes back with its own id and date.
+export function restoreExpense(idOrPrefix: string): Expense | null {
+  const expense = [...trash.values()].find((e) => e.id === idOrPrefix || e.id.startsWith(idOrPrefix));
+  if (!expense || expenses.get().some((e) => e.id === expense.id)) return null;
+  trash.delete(expense.id);
+  expenses.set([expense, ...expenses.get()]);
+  changeListeners.forEach((listener) => listener({ kind: 'added', expense }));
+  return expense;
 }
 
 export function resetSampleData() {

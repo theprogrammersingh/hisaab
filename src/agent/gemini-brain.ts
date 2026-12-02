@@ -1,6 +1,6 @@
 // decide() for the online brain: sends the conversation straight to Gemini with the user's own key.
 // Concept: function calling. Gemini replies with text, or with calls for the app to run.
-import { BrainError, type Brain, type Declaration, type Decision, type ToolCall, type Turn } from './types';
+import { BrainError, stoppedError, type Brain, type Declaration, type Decision, type ToolCall, type Turn } from './types';
 import { getKey } from '../lib/key';
 import { getPrefs } from '../lib/prefs';
 
@@ -16,7 +16,7 @@ async function getClient(key: string): Promise<Client> {
   return client;
 }
 
-async function decide(contents: Turn[], declarations: Declaration[], system: string): Promise<Decision> {
+async function decide(contents: Turn[], declarations: Declaration[], system: string, _onPhase?: unknown, signal?: AbortSignal): Promise<Decision> {
   const key = getKey();
   if (!key) throw new BrainError('Add your free Gemini API key in Settings to start chatting.', 'key');
   if (!navigator.onLine) throw new BrainError("You're offline, so Gemini can't be reached. Switch to the On-device brain in Settings.", 'network');
@@ -30,10 +30,11 @@ async function decide(contents: Turn[], declarations: Declaration[], system: str
       config: {
         systemInstruction: system,
         tools: declarations.length ? [{ functionDeclarations: declarations }] : undefined,
+        abortSignal: signal, // Stop cancels the request in the browser
       },
     });
   } catch (err) {
-    throw friendlyError(err);
+    throw signal?.aborted ? stoppedError() : friendlyError(err);
   }
 
   // We keep Gemini's turn unchanged, so its thought signatures go back with the next request.

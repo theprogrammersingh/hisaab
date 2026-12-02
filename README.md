@@ -45,6 +45,8 @@ Each workshop idea lives in exactly one file.
 | Saving, reading and forgetting your key | [`src/lib/key.ts`](src/lib/key.ts) |
 | Expenses in `localStorage` | [`src/lib/store.ts`](src/lib/store.ts) |
 | Agent Studio settings | [`src/lib/studio.ts`](src/lib/studio.ts) |
+| Cards under each reply (generative UI) | [`src/components/ToolCards.tsx`](src/components/ToolCards.tsx) |
+| The message box and the Stop button | [`src/components/Composer.tsx`](src/components/Composer.tsx) |
 | The screens | [`src/components/`](src/components/) |
 | Design tokens (Be Programming Nerd design system) | [`src/styles/tokens.css`](src/styles/tokens.css) |
 | Offline app shell | [`public/sw.js`](public/sw.js) |
@@ -67,13 +69,19 @@ loop.ts ──► brain.decide(conversation, declarations, system instruction)
 
 The model only *asks*. The browser checks every argument, refuses tools that don't exist or are switched off, waits for your "Yes" before anything risky, and turns errors into `{ error }` results the model can read.
 
+**Generative UI.** Under each reply, every tool that ran gets a live card: the expense it added (with **Undo**), the list it found (with a delete button per row), the expense it deleted (with **Undo**), the text it shared. The model picks the tool; the app picks the component that shows its result. The cards come from the trace, not from the model, so they work the same with Gemini and the on-device model, and they stay in step with your data.
+
+**Stop.** While the agent works, the send button turns into **Stop**. It cancels the request to Gemini, or ends the on-device model's reply early, and answers "Stopped.". Tools that already ran stay done; an open "Are you sure?" sheet counts as no.
+
+**IDs.** Each expense has a UUID. Tools show models only its first 8 characters, which they copy back reliably, and `deleteExpense` finds the expense from those.
+
 ## The tools
 
 | Tool | Parameters | Risky | Returns |
 | --- | --- | --- | --- |
 | `addExpense` | `amount` (>0, ≤1,000,000), `category`, `note` (≤60), `date` (YYYY-MM-DD, optional) | No | `{ ok, expense }` or `{ error }` |
 | `listExpenses` | `category` (optional) | No | `{ count, expenses }`, newest first, max 30 |
-| `deleteExpense` | `id` | Yes | `{ ok, deleted }` or `{ error }` |
+| `deleteExpense` | `id` (the 8-character id from `listExpenses`) | Yes | `{ ok, deleted }` or `{ error }` |
 | `getSummary` | `date` (optional) | No | `{ period, total, count, byCategory }` |
 | `shareSummary` | `text` (≤300) | Yes | `{ ok }` or `{ error }` (needs https and a share sheet) |
 
@@ -85,7 +93,7 @@ Categories are `food`, `travel`, `bills`, `shopping` and `other`. Amounts are in
 
 Open **Studio** in the app.
 
-1. Tap the **Reply in Nepali** preset, go back to Chat and ask "How much did I spend?". The persona is added to the system instruction.
+1. Tap the **Reply in Nepali** preset (or Hindi, or Punjabi), go back to Chat and ask "How much did I spend?". The persona is added to the system instruction. It works with Gemini only: the on-device model was trained in English.
 2. Switch off `deleteExpense` and ask "Delete the momo one". The tool disappears from what the model sees, and if it calls it anyway the trace shows it as **Blocked**.
 3. Rewrite the description of `addExpense`, for example "Never use this tool on Sundays." Descriptions are instructions: the model reads them to decide.
 
@@ -98,6 +106,7 @@ The `main` branch is the starter: it has no `getSummary` tool, so "How much did 
 1. In `src/agent/declarations.ts`, find `// 🛠 YOUR CHANGE GOES HERE`. Declare a tool called `getSummary` with an optional `date` parameter (YYYY-MM-DD) and a description that says when to use it, then add it to the `declarations` list.
 2. In `src/agent/tools.ts`, find the same marker. Write a `getSummary(args)` function that validates `date`, filters the expenses, and returns `{ period, total, count, byCategory }`. Register it in `tools` with `risky: false`.
 3. Ask "How much did I spend on food?" and open the trace: you should see one `getSummary` call.
+4. Bonus: give it a card. In `src/components/ToolCards.tsx`, find the marker and add a `getSummary` entry that shows the total and a bar per category.
 
 Stuck? Compare with the `solution` branch: `git diff main solution`.
 
@@ -105,7 +114,7 @@ Stretch: ask the agent to share your spending summary. `shareSummary` opens your
 
 ### Track C: go offline (download at home first)
 
-1. In **Settings**, tap **Download for offline use**. It shows the size first (about 585 MB with WebGPU, about 935 MB without) and a progress ring. **Please do this at home on Wi-Fi**: forty phones on venue Wi-Fi won't manage it.
+1. In **Settings**, tap **Download for offline use**. It shows the size first (about 450 MB) and a progress ring. **Please do this at home on Wi-Fi**: forty phones on venue Wi-Fi won't manage it.
 2. Switch the brain to **On-device**. The header badge changes.
 3. Turn on airplane mode and say "add 250 for lunch".
 

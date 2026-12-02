@@ -30,6 +30,13 @@ const paths: Record<string, ReactNode> = {
       <path d="M22 2 11 13" />
     </>
   ),
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
+  undo: (
+    <>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </>
+  ),
   trash: (
     <>
       <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />

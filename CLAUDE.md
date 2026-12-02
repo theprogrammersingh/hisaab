@@ -17,8 +17,8 @@ A front-end-only, bring-your-own-key PWA expense tracker with a function-calling
 - `index.html`: static landing page (FAQ, JSON-LD, no React)
 - `app/index.html`: app shell with an inline skeleton
 - `src/agent/`: `types.ts`, `declarations.ts` (what the model sees), `tools.ts` (what the app does + `runTool` guardrails), `loop.ts` (max 6 steps), `prompt.ts`, `gemini-brain.ts`, `offline-brain.ts` (worker messaging, one tab at a time), `qwen-format.ts` and `functiongemma-format.ts` (each model's chat format), `date-words.ts` ("yesterday" → YYYY-MM-DD for small models), `offline-replies.ts` (code-written confirmations, lists and totals), `offline-status.ts` (error text, crash detection, cached-file check), `offline-cache.ts`, `offline.worker.ts` (GPU tried twice before the CPU), `models.ts`
-- `src/lib/`: `persisted.ts` (localStorage + `useSyncExternalStore`), `store.ts`, `studio.ts`, `key.ts`, `prefs.ts`, `platform.ts` (how this browser installs apps), `install.ts`, `update.ts` (service worker registration and update checks)
-- `src/components/`: one screen or widget per file, each with its own CSS Module
+- `src/lib/`: `persisted.ts` (localStorage + `useSyncExternalStore`), `store.ts`, `studio.ts`, `key.ts`, `prefs.ts`, `platform.ts` (how this browser installs apps), `install.ts`, `update.ts` (service worker registration and update checks), `viewport.ts` (keeps the app frame pinned to the screen)
+- `src/components/`: one screen or widget per file, each with its own CSS Module. `ToolCards.tsx` renders a live card per tool result under each reply (generative UI); `Composer.tsx` is the message box whose Send turns into Stop
 - `src/styles/tokens.css`: Be Programming Nerd design tokens; `landing.css` for the landing page
 - `training/` (solution branch only): the FunctionGemma fine-tune: dataset generator, Colab notebook, `to_onnx.py`. The offline model is chosen in `models.ts` (`offlineModel()`): the FunctionGemma fine-tune, shown everywhere with a Beta pill (`.beta` in `tokens.css`) and `OFFLINE_BETA_NOTE` until a fully trained version replaces it; localStorage `hisaab.offlineModel = qwen` switches back to Qwen.
 - `public/sw.js`: hand-written service worker; `vite.config.ts` injects the precache list and build id at build time and writes `dist/version.json`. A new worker waits for the page's `SKIP_WAITING` message (the Update button); never add `skipWaiting()` to `install`, or open pages lose their lazily loaded chunks.
@@ -32,6 +32,10 @@ A front-end-only, bring-your-own-key PWA expense tracker with a function-calling
 - `@google/genai` is only ever loaded with a dynamic import; `@huggingface/transformers` only inside the worker.
 - The API key is never logged, put in a URL, shown in the trace, or committed. There is no default key.
 - Motion uses `transform` and `opacity` only (120–250 ms) and is switched off under `prefers-reduced-motion`.
+- Expense ids are UUIDs (`crypto.randomUUID`). Tool results give models `shortId()` (8 characters) and tools resolve ids with `store.findExpense`, so older 6-character ids keep working. The FunctionGemma training data uses 8-hex-character ids to match.
+- The app frame is `position: fixed` and `<html class="app-shell">` (set by `lib/viewport.ts`) stops the page scrolling, so mobile keyboards can't push the tab bar off screen. Screens scroll inside `<main>`.
+- Stop: an `AbortController` per message; `loop.ts` ends with a "Stopped." model turn so the history stays valid. Both brains take the signal (Gemini `abortSignal`, the worker's `InterruptableStoppingCriteria`).
+- Studio's persona is sent to Gemini only; the on-device model gets the plain system instruction.
 - Effects must use block bodies: in current Chrome `scrollIntoView()` returns a Promise, and an arrow-expression effect returns it to React as a cleanup, which crashes the app.
 
 ## Branches

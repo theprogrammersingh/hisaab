@@ -15,8 +15,8 @@ const STATUS: Record<CallStatus, { icon: IconName; word: string }> = {
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 
 export function Trace({ trace }: { trace: TraceEvent[] }) {
-  if (!trace.length) return null;
   const calls = trace.filter((e) => e.kind === 'call').length;
+  if (!calls) return null; // stopped before any tool ran: nothing to show
   return (
     <details className={styles.trace}>
       <summary>

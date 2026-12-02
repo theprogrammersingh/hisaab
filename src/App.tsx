@@ -12,6 +12,7 @@ import { Settings } from './components/Settings';
 import { Studio } from './components/Studio';
 import { Toast } from './components/Toast';
 import { setPrefs, usePrefs } from './lib/prefs';
+import { useFixedShell } from './lib/viewport';
 import styles from './App.module.css';
 
 type Tab = 'chat' | 'expenses' | 'studio' | 'settings';
@@ -41,6 +42,7 @@ export function App() {
   const prefs = usePrefs();
   const online = useOnline();
   const [tab, setTab] = useState<Tab>(tabFromHash);
+  useFixedShell(prefs.setupDone);
 
   // Remember the tab in the URL, and start each screen at its top (Chat at its newest message).
   useEffect(() => {
@@ -106,7 +108,7 @@ export function App() {
       <main className={styles.main} id="main">
         <div className={`${styles.content} ${tab === 'chat' || tab === 'expenses' ? styles.split : ''}`}>
           <div className={panel('chat')}>
-            <Chat onOpenSettings={() => setTab('settings')} />
+            <Chat onOpenSettings={() => setTab('settings')} onOpenExpenses={() => setTab('expenses')} />
           </div>
           <div className={panel('expenses')}>
             <Expenses />

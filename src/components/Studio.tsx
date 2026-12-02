@@ -6,11 +6,13 @@ import { tools } from '../agent/tools';
 import {
   DESCRIPTION_MAX, PERSONA_MAX, PERSONA_PRESETS, resetStudio, setPersona, setToolDescription, setToolEnabled, useStudio,
 } from '../lib/studio';
+import { usePrefs } from '../lib/prefs';
 import { Icon } from './Icons';
 import styles from './Studio.module.css';
 
 export function Studio() {
   const studio = useStudio();
+  const onDevice = usePrefs().brain === 'offline'; // the persona only reaches Gemini
   const [saved, setSaved] = useState(0); // bumps on every change to replay the "Saved" hint
 
   useEffect(() => {
@@ -33,15 +35,18 @@ export function Studio() {
 
       <div className={styles.card}>
         <label htmlFor="persona"><h3>Persona</h3></label>
-        <p className="small muted">Extra instructions added to the end of the system instruction.</p>
+        <p className="small muted">Extra instructions added to the end of the system instruction. Gemini only.</p>
+        {onDevice && (
+          <p className={`small ${styles.note}`}>Persona works with Gemini only. The on-device model ignores it and replies in English.</p>
+        )}
         <div className={styles.presets}>
           {PERSONA_PRESETS.map((p) => (
-            <button key={p.label} className="chip" aria-pressed={studio.persona === p.text} onClick={() => change(() => setPersona(p.text))}>
+            <button key={p.label} className="chip" disabled={onDevice} aria-pressed={studio.persona === p.text} onClick={() => change(() => setPersona(p.text))}>
               {p.label}
             </button>
           ))}
         </div>
-        <textarea id="persona" rows={3} maxLength={PERSONA_MAX} value={studio.persona} placeholder="For example: Reply in Nepali." onChange={(e) => change(() => setPersona(e.target.value))} />
+        <textarea id="persona" rows={3} maxLength={PERSONA_MAX} value={studio.persona} placeholder="For example: Reply in Nepali." disabled={onDevice} onChange={(e) => change(() => setPersona(e.target.value))} />
         <p className={`small muted ${styles.count}`}>{studio.persona.length}/{PERSONA_MAX}</p>
       </div>
 

@@ -1,6 +1,6 @@
 // A Web Worker that runs the offline model with Transformers.js, so the page never freezes while it thinks.
 // Concept: on-device AI. The same tools and prompt, decided by a small model with no internet.
-import { AutoModelForCausalLM, AutoTokenizer } from '@huggingface/transformers';
+import { AutoModelForCausalLM, AutoTokenizer, InterruptableStoppingCriteria } from '@huggingface/transformers';
 import { cacheKey, type Device, type OfflineModelSpec } from './models';
 import { progressReporter, pruneModelFiles } from './offline-cache';
 
@@ -12,6 +12,7 @@ type Generate = { messages: Message[]; template: object; keepSpecial: boolean; m
 const post = (message: object) => self.postMessage(message);
 let loading: Promise<Loaded> | null = null;
 let device: Device = 'wasm';
+let stopper: InterruptableStoppingCriteria | null = null; // the reply being written, so Stop can end it
 
 // The error text the page looks for (offline-brain.ts): WebGPU can't run the model on this device.
 const GPU_FAILED = 'GPU_FAILED';
@@ -102,13 +103,17 @@ async function generate(request: Generate, loadOptions: LoadOptions): Promise<st
   const inputs = tokenizer.apply_chat_template(request.messages as never, options as never) as unknown as { input_ids: { dims: number[] } };
   let output: { slice: (...ranges: unknown[]) => unknown };
   try {
-    output = (await model.generate({ ...inputs, max_new_tokens: request.maxTokens, do_sample: false } as never)) as never;
+    stopper = new InterruptableStoppingCriteria();
+    const options = { ...inputs, max_new_tokens: request.maxTokens, do_sample: false, stopping_criteria: stopper };
+    output = (await model.generate(options as never)) as never;
   } catch (err) {
     if (device !== 'webgpu' || !isGpuError(err)) throw err;
     loading = null; // the GPU failed on a longer prompt than the test run: free it, reload next time
     await loaded.model.dispose().catch(() => undefined);
     post({ type: 'gpu-failed' });
     throw new Error(GPU_FAILED);
+  } finally {
+    stopper = null;
   }
   const newTokens = output.slice(null, [inputs.input_ids.dims[1], null]);
   return tokenizer.batch_decode(newTokens as never, { skip_special_tokens: !request.keepSpecial })[0] ?? '';
@@ -116,6 +121,7 @@ async function generate(request: Generate, loadOptions: LoadOptions): Promise<st
 
 self.addEventListener('message', async (event: MessageEvent) => {
   const { type, id, cpu = false, allowFallback = false, spec, ...request } = event.data;
+  if (type === 'interrupt') return stopper?.interrupt(); // the page has stopped waiting; end the reply now
   try {
     if (type === 'load') {
       await load({ cpu, allowFallback, spec });

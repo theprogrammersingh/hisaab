@@ -7,6 +7,8 @@ export const DESCRIPTION_MAX = 400;
 
 export const PERSONA_PRESETS = [
   { label: 'Reply in Nepali', text: 'Always reply in Nepali (Devanagari script).' },
+  { label: 'Reply in Hindi', text: 'Always reply in Hindi (Devanagari script).' },
+  { label: 'Reply in Punjabi', text: 'Always reply in Punjabi (Gurmukhi script).' },
   { label: 'Be extra brief', text: 'Reply in as few words as possible.' },
   { label: 'Cheerful coach', text: 'Be cheerful and encouraging, and add one short saving tip when it fits.' },
 ];

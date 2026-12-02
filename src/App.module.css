@@ -1,8 +1,9 @@
 /* App layout. Phones: header, screen, bottom tab bar. 600-899px: one centred column. 900px+: side rail,
    with Chat and Expenses side by side so the list updates beside the conversation. */
 .app {
-  position: relative; overflow: hidden; /* screens scroll inside <main>, never the page */
-  height: 100dvh; display: grid;
+  /* Pinned to the screen, so the keyboard or the address bar can't push the tab bar off the bottom.
+     Screens scroll inside <main>, never the page. */
+  position: fixed; inset: 0; overflow: hidden; display: grid;
   grid-template-rows: auto auto 1fr auto;
   grid-template-areas: 'header' 'banner' 'main' 'nav';
 }
