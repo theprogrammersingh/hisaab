@@ -7,13 +7,21 @@ type Message = Record<string, unknown>;
 type Loaded = { tokenizer: Awaited<ReturnType<typeof AutoTokenizer.from_pretrained>>; model: Awaited<ReturnType<typeof AutoModelForCausalLM.from_pretrained>> };
 type ProgressInfo = { status: string; file?: string; loaded?: number; total?: number };
 
+type LoadOptions = { cpu: boolean; allowFallback: boolean };
+
 const post = (message: object) => self.postMessage(message);
 let loading: Promise<Loaded> | null = null;
+let device: 'webgpu' | 'wasm' = 'wasm';
 
-// WebGPU is much faster; WASM works everywhere else.
-async function pickDevice(): Promise<'webgpu' | 'wasm'> {
+// The error text the page looks for (offline-brain.ts): WebGPU can't run the model on this device.
+const GPU_FAILED = 'GPU_FAILED';
+const isGpuError = (err: unknown) =>
+  /webgpu|wgpu|vk_error|vulkan|d3d12|dawn|compute ?pipeline|ortrun|device (was )?lost/i.test(err instanceof Error ? err.message : String(err));
+
+// WebGPU is much faster; WASM works everywhere else, and after WebGPU has failed here once.
+async function pickDevice(cpu: boolean): Promise<'webgpu' | 'wasm'> {
   const gpu = (navigator as unknown as { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
-  if (!gpu) return 'wasm';
+  if (cpu || !gpu) return 'wasm';
   try {
     return (await gpu.requestAdapter()) ? 'webgpu' : 'wasm';
   } catch {
@@ -21,10 +29,9 @@ async function pickDevice(): Promise<'webgpu' | 'wasm'> {
   }
 }
 
-async function loadModel(): Promise<Loaded> {
-  const device = await pickDevice();
+function progressReporter() {
   const files = new Map<string, { loaded: number; total: number }>();
-  const progress_callback = (info: ProgressInfo) => {
+  return (info: ProgressInfo) => {
     if (info.status !== 'progress' || !info.file) return;
     files.set(info.file, { loaded: info.loaded ?? 0, total: info.total ?? 0 });
     let loaded = 0;
@@ -32,48 +39,95 @@ async function loadModel(): Promise<Loaded> {
     files.forEach((f) => ((loaded += f.loaded), (total += f.total)));
     post({ type: 'progress', loaded, total });
   };
+}
+
+// A two-token test run. Some graphics drivers report WebGPU but can't build the model's GPU
+// programs; this finds out now, while setting up, instead of in the middle of a chat.
+async function warmUp({ tokenizer, model }: Loaded) {
+  const options = { add_generation_prompt: true, return_dict: true, enable_thinking: false };
+  const inputs = tokenizer.apply_chat_template([{ role: 'user', content: 'Hi' }] as never, options as never) as object;
+  await model.generate({ ...inputs, max_new_tokens: 2, do_sample: false } as never);
+}
+
+// Forget the GPU copy: free its memory and delete its files (the CPU version uses different ones).
+async function dropGpuModel(loaded: Loaded | null) {
+  await loaded?.model.dispose().catch(() => undefined);
+  const cache = await caches.open('transformers-cache');
+  const keys = await cache.keys();
+  await Promise.all(keys.filter((request) => request.url.includes('q4f16')).map((request) => cache.delete(request)));
+  device = 'wasm';
+  post({ type: 'gpu-failed' });
+}
+
+async function loadOn(target: 'webgpu' | 'wasm'): Promise<Loaded> {
+  const progress_callback = progressReporter();
   // Transformers.js keeps the files in the browser cache, so the second load works offline.
   const tokenizer = await AutoTokenizer.from_pretrained(OFFLINE_MODEL.id, { progress_callback });
   const model = await AutoModelForCausalLM.from_pretrained(OFFLINE_MODEL.id, {
-    dtype: device === 'webgpu' ? 'q4f16' : 'q4',
-    device,
+    dtype: target === 'webgpu' ? 'q4f16' : 'q4',
+    device: target,
     progress_callback,
   });
-  post({ type: 'ready', device });
   return { tokenizer, model };
 }
 
-function load(): Promise<Loaded> {
+async function loadModel({ cpu, allowFallback }: LoadOptions): Promise<Loaded> {
+  device = await pickDevice(cpu);
+  if (device === 'wasm') return loadOn('wasm');
+  let loaded: Loaded | null = null;
+  try {
+    loaded = await loadOn('webgpu');
+    await warmUp(loaded);
+    return loaded;
+  } catch (err) {
+    // A failed download is just a failed download: try again later, still on the GPU.
+    if (!loaded && !isGpuError(err)) throw err;
+    await dropGpuModel(loaded);
+    // Setting up: carry on with the CPU version. Mid-chat: don't start a big download unasked.
+    if (allowFallback) return loadOn('wasm');
+    throw new Error(GPU_FAILED);
+  }
+}
+
+function load(options: LoadOptions): Promise<Loaded> {
   if (!loading) {
-    loading = loadModel();
+    loading = loadModel(options);
     loading.catch(() => (loading = null)); // let the user try again after a failed download
   }
   return loading;
 }
 
-async function generate(messages: Message[], tools: object[]): Promise<string> {
-  const { tokenizer, model } = await load();
+async function generate(messages: Message[], tools: object[], loadOptions: LoadOptions): Promise<string> {
+  const loaded = await load(loadOptions);
+  const { tokenizer, model } = loaded;
   // The chat template writes the tool list into the prompt in the format Qwen3 was trained on.
   const options = { tools, add_generation_prompt: true, return_dict: true, enable_thinking: false };
   const inputs = tokenizer.apply_chat_template(messages as never, options as never) as unknown as {
     input_ids: { dims: number[] };
   };
-  const output = (await model.generate({ ...inputs, max_new_tokens: 128, do_sample: false } as never)) as unknown as {
-    slice: (...ranges: unknown[]) => unknown;
-  };
+  let output: { slice: (...ranges: unknown[]) => unknown };
+  try {
+    output = (await model.generate({ ...inputs, max_new_tokens: 128, do_sample: false } as never)) as never;
+  } catch (err) {
+    if (device !== 'webgpu' || !isGpuError(err)) throw err;
+    // The GPU failed on a longer prompt than the test run: switch to the CPU from now on.
+    loading = null;
+    await dropGpuModel(loaded);
+    throw new Error(GPU_FAILED);
+  }
   const promptLength = inputs.input_ids.dims[1];
   const newTokens = output.slice(null, [promptLength, null]);
   return tokenizer.batch_decode(newTokens as never, { skip_special_tokens: true })[0] ?? '';
 }
 
 self.addEventListener('message', async (event: MessageEvent) => {
-  const { type, id, messages, tools } = event.data;
+  const { type, id, messages, tools, cpu = false, allowFallback = false } = event.data;
   try {
     if (type === 'load') {
-      await load();
-      post({ type: 'loaded', id });
+      await load({ cpu, allowFallback });
+      post({ type: 'loaded', id, device });
     } else if (type === 'generate') {
-      post({ type: 'result', id, text: await generate(messages, tools) });
+      post({ type: 'result', id, text: await generate(messages, tools, { cpu, allowFallback: false }) });
     }
   } catch (err) {
     post({ type: 'error', id, message: err instanceof Error ? err.message : String(err) });

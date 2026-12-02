@@ -60,6 +60,6 @@ export function hasWebGPU(): boolean {
   return typeof navigator !== 'undefined' && 'gpu' in navigator;
 }
 
-export function offlineDownloadMb(): number {
-  return hasWebGPU() ? OFFLINE_MODEL.sizeMbWebGPU : OFFLINE_MODEL.sizeMbWasm;
+export function offlineDownloadMb(cpu = false): number {
+  return hasWebGPU() && !cpu ? OFFLINE_MODEL.sizeMbWebGPU : OFFLINE_MODEL.sizeMbWasm;
 }

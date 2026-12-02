@@ -1,8 +1,12 @@
 // decide() for the offline brain: asks the Qwen3 worker and turns its <tool_call> blocks into calls.
 // Concept: the brain is swappable. Same Decision shape as Gemini, so the loop doesn't change.
+import { getPrefs, setPrefs } from '../lib/prefs';
 import { BrainError, type Brain, type Declaration, type Decision, type ToolCall, type Turn } from './types';
 
 export const OFFLINE_FAILED = "The offline model couldn't work that out. Try a simpler request or switch to Gemini.";
+const GPU_FAILED_TEXT =
+  "Your device's graphics chip couldn't run the offline model, so Hisaab will use the processor instead. " +
+  'Download the processor version in Settings (it runs slower, but works), or switch to Gemini.';
 
 type Pending = { resolve: (value: string) => void; reject: (error: Error) => void };
 let worker: Worker | null = null;
@@ -17,6 +21,8 @@ function getWorker(): Worker {
   worker.addEventListener('message', (event: MessageEvent) => {
     const { type, id, text, message, loaded, total } = event.data;
     if (type === 'progress') progressListeners.forEach((listener) => listener(loaded, total));
+    // WebGPU failed here: use the CPU from now on, on this device.
+    if (type === 'gpu-failed') setPrefs({ offlineCpu: true });
     const request = pending.get(id);
     if (!request) return;
     pending.delete(id);
@@ -30,15 +36,16 @@ function ask(message: object): Promise<string> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    getWorker().postMessage({ ...message, id });
+    getWorker().postMessage({ ...message, id, cpu: Boolean(getPrefs().offlineCpu) });
   });
 }
 
 // Downloads the model the first time (with progress), or loads it from the browser cache after that.
-export async function loadOfflineModel(onProgress?: (loaded: number, total: number) => void): Promise<void> {
+// Only a download the user started may switch to the bigger CPU version when the GPU fails.
+export async function loadOfflineModel(onProgress?: (loaded: number, total: number) => void, allowFallback = false): Promise<void> {
   if (onProgress) progressListeners.add(onProgress);
   try {
-    await ask({ type: 'load' });
+    await ask({ type: 'load', allowFallback });
   } finally {
     if (onProgress) progressListeners.delete(onProgress);
   }
@@ -100,6 +107,10 @@ async function decide(contents: Turn[], declarations: Declaration[], system: str
     return parseOutput(await ask({ type: 'generate', messages: toMessages(contents, system), tools }));
   } catch (err) {
     if (err instanceof BrainError) throw err;
+    if (err instanceof Error && err.message === 'GPU_FAILED') {
+      setPrefs({ offlineReady: false, brain: 'gemini' });
+      throw new BrainError(GPU_FAILED_TEXT, 'offline');
+    }
     throw new BrainError(`The offline model failed to run: ${err instanceof Error ? err.message : String(err)}`, 'offline');
   }
 }
