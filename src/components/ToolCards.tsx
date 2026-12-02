@@ -5,6 +5,7 @@ import type { TraceEvent, ToolResult } from '../agent/types';
 import { formatDay, formatRs, removeExpense, restoreExpense, useExpenses } from '../lib/store';
 import { askToConfirm } from './ConfirmSheet';
 import { Icon } from './Icons';
+import { SummaryCard } from './SummaryCard';
 import styles from './ToolCards.module.css';
 
 // What a tool result says about one expense. Its id is the short one the model saw.
@@ -18,6 +19,7 @@ const CARDS: Record<string, (props: CardProps) => ReactNode> = {
   deleteExpense: ({ result }) => <DeletedCard row={result.deleted as Row} />,
   shareSummary: ({ args }) => <p className={styles.card}><Icon name="share" /> Shared: “{String(args.text ?? '')}”</p>,
   // 🛠 YOUR CHANGE GOES HERE (bonus): give your new tool a card, e.g. getSummary: (props) => <SummaryCard {...props} />.
+  getSummary: (props) => <SummaryCard {...props} />,
 };
 
 // The live version of an expense a tool reported, or undefined once it's gone.

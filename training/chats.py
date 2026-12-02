@@ -138,7 +138,7 @@ class Example:
         fillers = [(label, kind) for kind, labels in C.ITEMS.items() for label in labels[:-2] if label != avoid]
         rows += [(n, k, self.rng.randrange(10)) for n, k in self.rng.sample(fillers, size or self.rng.randint(1, 6))]
         rows.sort(key=lambda r: r[2])
-        ids = lambda: ''.join(self.rng.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(6))
+        ids = lambda: ''.join(self.rng.choice('0123456789abcdef') for _ in range(8))  # the app shows models 8 hex characters of a UUID
         return [{'id': ids(), 'amount': self.price(k), 'category': self.kind_to_cat[k], 'note': n,
                  'date': (self.today - timedelta(back)).isoformat()} for n, k, back in rows]
 
