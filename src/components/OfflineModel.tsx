@@ -11,14 +11,15 @@ import styles from './Settings.module.css';
 type State = { kind: 'idle' } | { kind: 'downloading'; loaded: number; total: number } | { kind: 'failed'; message: string };
 
 export function OfflineModel() {
-  const { offlineReady, brain } = usePrefs();
+  const { offlineReady, brain, offlineCpu } = usePrefs();
+  const gpu = hasWebGPU() && !offlineCpu;
   const [state, setState] = useState<State>({ kind: 'idle' });
 
   // Never downloads on its own: only after this button is tapped.
   async function download() {
     setState({ kind: 'downloading', loaded: 0, total: 0 });
     try {
-      await loadOfflineModel((loaded, total) => setState({ kind: 'downloading', loaded, total }));
+      await loadOfflineModel((loaded, total) => setState({ kind: 'downloading', loaded, total }), true);
       setPrefs({ offlineReady: true });
       setState({ kind: 'idle' });
     } catch (err) {
@@ -34,12 +35,15 @@ export function OfflineModel() {
   return (
     <div>
       <p>
-        <strong>{OFFLINE_MODEL.name}</strong> <span className="muted">· about {offlineDownloadMb()} MB</span>
+        <strong>{OFFLINE_MODEL.name}</strong> <span className="muted">· about {offlineDownloadMb(offlineCpu)} MB</span>
       </p>
       <p className="small muted">
-        Runs in your browser with {hasWebGPU() ? 'WebGPU' : 'WebAssembly'}. Best on Wi-Fi, at home, before the event.
+        Runs in your browser with {gpu ? 'WebGPU' : 'WebAssembly, on the processor'}. Best on Wi-Fi, at home, before the event.
         It handles one step at a time well; Gemini is better at multi-step requests.
       </p>
+      {offlineCpu && hasWebGPU() && (
+        <p className="small muted">This device's graphics chip couldn't run the model, so it uses the processor instead. Replies are slower.</p>
+      )}
       {state.kind === 'downloading' ? (
         <ProgressRing loaded={state.loaded} total={state.total} />
       ) : offlineReady ? (
