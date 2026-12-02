@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints, then tap **Open the app**. The setup screen asks for your key, then lists the free Gemini and Gemma models that key can use with function calling (it asks Google live, so new models show up on their own). Pick one and tap **Start chatting**. Or download the offline model on the same screen and tap **Start offline**. To try it on your phone, open the `Network` URL Vite prints while both devices are on the same Wi-Fi.
+Open the URL Vite prints, then tap **Open the app**. The setup screen asks for your key, then lists the free-tier Gemini and Gemma models with function calling that the key can use (the list is `FREE_MODELS` in `src/agent/models.ts`, taken from Google's pricing page; the app asks Google which of them the key can reach). Pick one and tap **Start chatting**. Or download the offline model on the same screen and tap **Start offline**. To try it on your phone, open the `Network` URL Vite prints while both devices are on the same Wi-Fi.
 
 | Command | What it does |
 | --- | --- |

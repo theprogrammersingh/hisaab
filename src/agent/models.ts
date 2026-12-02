@@ -1,12 +1,14 @@
 // The models you can pick: free Gemini and Gemma models with function calling, and the offline model.
-// Concept: check capabilities at run time. The app asks Google which models your key can actually use.
+// Concept: check capabilities at run time. The app asks Google which of these models your key can use.
 
 export type ModelOption = { id: string; label: string; note: string };
 
-// Free-tier models on the Gemini API that support function calling (checked December 2026).
-// Newer Gemini Flash, Flash-Lite and Gemma releases are added automatically from your key's model list.
-export const KNOWN_MODELS: ModelOption[] = [
-  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', note: 'Newest Flash. Best at multi-step requests.' },
+// The free-tier models with function calling, from Google's pricing page (checked December 2026).
+// Free status isn't in the API's model list, so this list is kept by hand. Gemini 4 Neon, Carbon
+// and Argon are paid-only, so they're left out. Shown in this order.
+export const FREE_MODELS: ModelOption[] = [
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', note: 'Newest generation. The only Gemini 4 model with a free tier.' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', note: 'Fast and reliable at multi-step requests.' },
   { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', note: 'The previous Flash.' },
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', note: 'Fastest, with the most free requests a day.' },
   { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite', note: 'The previous Flash-Lite.' },
@@ -16,28 +18,14 @@ export const KNOWN_MODELS: ModelOption[] = [
 
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
 
-// Stable Flash, Flash-Lite and Gemma 4+ models: the families with a free tier and function calling.
-const FREE_FAMILIES = /^(gemini-\d+(\.\d+)?-flash(-lite)?|gemma-([4-9]|\d{2,})-[a-z0-9-]+-it)$/;
-
-const version = (id: string) => parseFloat(id.match(/-(\d+(?:\.\d+)?)/)?.[1] ?? '0');
-
-// Gemini before Gemma, newest first, Flash before Flash-Lite. Ties keep the order above.
-function sortModels(list: ModelOption[]): ModelOption[] {
-  const rank = (m: ModelOption) => [m.id.startsWith('gemma') ? 1 : 0, -version(m.id), m.id.endsWith('-lite') ? 1 : 0];
-  return [...list].sort((a, b) => {
-    const [x, y] = [rank(a), rank(b)];
-    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
-  });
-}
-
 export type Availability =
   | { ok: true; models: ModelOption[] }
   | { ok: false; reason: 'key' | 'network' | 'other'; message: string };
 
-// Asks the Gemini API which models this key can use, then keeps the free ones with function calling.
+// Asks the Gemini API which models this key can use, and keeps the free ones above.
 // This also checks the key: a wrong key fails here, before the first chat message.
 export async function fetchAvailableModels(key: string): Promise<Availability> {
-  const found = new Map<string, string>(); // model id → display name
+  const found = new Set<string>();
   let pageToken = '';
   try {
     do {
@@ -50,18 +38,14 @@ export async function fetchAvailableModels(key: string): Promise<Availability> {
       if (!response.ok) return { ok: false, reason: 'other', message: `Couldn't load the model list (${response.status}). Try again in a moment.` };
       const data = await response.json();
       for (const m of data.models ?? []) {
-        if (m.supportedGenerationMethods?.includes('generateContent')) found.set(String(m.name).replace(/^models\//, ''), m.displayName ?? '');
+        if (m.supportedGenerationMethods?.includes('generateContent')) found.add(String(m.name).replace(/^models\//, ''));
       }
       pageToken = data.nextPageToken ?? '';
     } while (pageToken);
   } catch {
     return { ok: false, reason: 'network', message: "Couldn't reach Google to check your key. Check your connection and try again." };
   }
-  const known = KNOWN_MODELS.filter((m) => found.has(m.id));
-  const newer = [...found.keys()]
-    .filter((id) => FREE_FAMILIES.test(id) && !KNOWN_MODELS.some((m) => m.id === id))
-    .map((id) => ({ id, label: found.get(id) || id, note: 'A newer release.' }));
-  return { ok: true, models: sortModels([...known, ...newer]) };
+  return { ok: true, models: FREE_MODELS.filter((m) => found.has(m.id)) };
 }
 
 export const OFFLINE_MODEL = {

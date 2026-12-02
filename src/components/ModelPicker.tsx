@@ -65,7 +65,7 @@ export function ModelPicker({ state, onRetry }: { state: ModelState; onRetry: ()
       <legend className="visually-hidden">Gemini model</legend>
       <p className="small muted">
         {models.length} free {models.length === 1 ? 'model' : 'models'} with function calling. Free-tier limits differ by model;
-        if you hit one, pick a Flash-Lite model.
+        if you hit one, pick another model, such as a Flash-Lite.
       </p>
       {models.map((m) => (
         <label key={m.id} className={styles.option}>
