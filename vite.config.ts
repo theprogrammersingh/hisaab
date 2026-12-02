@@ -8,6 +8,8 @@ import { join, relative, resolve } from 'node:path';
 // Served at the root of hisaab.programmersingh.dev. To serve from a sub-path
 // (for example username.github.io/hisaab/), build with BASE=/hisaab/.
 const base = process.env.BASE ?? '/';
+// One id per build. The service worker's cache name, version.json and the app all carry it.
+const BUILD_ID = Date.now().toString(36);
 
 function listFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -24,7 +26,7 @@ function precacheList(): Plugin {
     apply: 'build',
     closeBundle() {
       const dist = resolve('dist');
-      const skip = /(^sw\.js$|^CNAME$|\.map$|og\.png$|offline\.worker|transformers|ort[.-]|\.wasm$|llms\.txt$|robots\.txt$|sitemap\.xml$)/;
+      const skip = /(^sw\.js$|^CNAME$|^version\.json$|\.map$|og\.png$|offline\.worker|transformers|ort[.-]|\.wasm$|llms\.txt$|robots\.txt$|sitemap\.xml$)/;
       const files = listFiles(dist)
         .map((file) => relative(dist, file).split('\\').join('/'))
         .filter((file) => !skip.test(file.split('/').pop() ?? ''))
@@ -32,8 +34,10 @@ function precacheList(): Plugin {
       const swPath = join(dist, 'sw.js');
       const sw = readFileSync(swPath, 'utf8')
         .replace('self.__PRECACHE = []', `self.__PRECACHE = ${JSON.stringify(files)}`)
-        .replace('__BUILD_ID__', Date.now().toString(36));
+        .replace('__BUILD_ID__', BUILD_ID);
       writeFileSync(swPath, sw);
+      // Browsers without service workers compare this with the build they are running.
+      writeFileSync(join(dist, 'version.json'), JSON.stringify({ build: BUILD_ID }));
     },
   };
 }
@@ -41,6 +45,7 @@ function precacheList(): Plugin {
 export default defineConfig({
   base,
   plugins: [react(), precacheList()],
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   worker: { format: 'es' },
   build: {
     target: 'es2022',

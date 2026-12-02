@@ -17,10 +17,10 @@ A front-end-only, bring-your-own-key PWA expense tracker with a function-calling
 - `index.html`: static landing page (FAQ, JSON-LD, no React)
 - `app/index.html`: app shell with an inline skeleton
 - `src/agent/`: `types.ts`, `declarations.ts` (what the model sees), `tools.ts` (what the app does + `runTool` guardrails), `loop.ts` (max 6 steps), `prompt.ts`, `gemini-brain.ts`, `offline-brain.ts`, `offline.worker.ts`, `models.ts`
-- `src/lib/`: `persisted.ts` (localStorage + `useSyncExternalStore`), `store.ts`, `studio.ts`, `key.ts`, `prefs.ts`
+- `src/lib/`: `persisted.ts` (localStorage + `useSyncExternalStore`), `store.ts`, `studio.ts`, `key.ts`, `prefs.ts`, `platform.ts` (how this browser installs apps), `install.ts`, `update.ts` (service worker registration and update checks)
 - `src/components/`: one screen or widget per file, each with its own CSS Module
 - `src/styles/tokens.css`: Be Programming Nerd design tokens; `landing.css` for the landing page
-- `public/sw.js`: hand-written service worker; `vite.config.ts` injects the precache list at build time
+- `public/sw.js`: hand-written service worker; `vite.config.ts` injects the precache list and build id at build time and writes `dist/version.json`. A new worker waits for the page's `SKIP_WAITING` message (the Update button); never add `skipWaiting()` to `install`, or open pages lose their lazily loaded chunks.
 
 ## Rules
 

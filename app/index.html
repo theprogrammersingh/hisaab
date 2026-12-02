@@ -13,6 +13,9 @@
     <link rel="icon" href="%BASE_URL%icons/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Hisaab" />
+    <meta name="application-name" content="Hisaab" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="preload" href="%BASE_URL%fonts/NotoSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
 
@@ -51,6 +54,10 @@
       </div>
     </div>
     <noscript>Hisaab needs JavaScript to run the agent. <a href="../">Read about Hisaab</a>.</noscript>
+    <script>
+      // Chrome, Edge, Brave and Samsung Internet can fire this before the app loads; keep it for the Install button.
+      addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

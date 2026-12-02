@@ -22,8 +22,9 @@
 @keyframes flip { from { transform: rotateX(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pulse-once { 50% { transform: scale(1.4); } }
 
+.banners { grid-area: banner; }
 .banner {
-  grid-area: banner; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
   padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--surface-raised); font-size: 14px;
 }
 .banner > :global(.icon) { color: var(--warning); }

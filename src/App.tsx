@@ -2,9 +2,11 @@
 // Concept: the agent is one part of a normal app. Chat and the Expenses list share the same data.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Chat } from './components/Chat';
+import { InstallBanner, UpdateBanner } from './components/AppBanners';
 import { ConfirmSheet } from './components/ConfirmSheet';
 import { Expenses } from './components/Expenses';
 import { Icon, Robot, type IconName } from './components/Icons';
+import { InstallSheet } from './components/InstallSheet';
 import { KeySetup } from './components/KeySetup';
 import { Settings } from './components/Settings';
 import { Studio } from './components/Studio';
@@ -48,7 +50,14 @@ export function App() {
   }, [tab]);
 
   // First visit: set up a key and model, or the offline model, before chatting.
-  if (!prefs.setupDone) return <KeySetup />;
+  if (!prefs.setupDone) {
+    return (
+      <>
+        <UpdateBanner />
+        <KeySetup />
+      </>
+    );
+  }
 
   const onDevice = prefs.brain === 'offline';
   // Every screen stays mounted, so the chat survives a trip to Settings. CSS shows the active one.
@@ -66,19 +75,23 @@ export function App() {
         </span>
       </header>
 
-      {!online && !onDevice && (
-        <div className={styles.banner} role="status">
-          <Icon name="wifiOff" />
-          {prefs.offlineReady ? (
-            <>
-              <span>You're offline. Gemini needs the internet.</span>
-              <button className="btn" onClick={() => setPrefs({ brain: 'offline' })}>Switch to On-device</button>
-            </>
-          ) : (
-            <span>You're offline. Gemini needs the internet; download the offline model next time you're online.</span>
-          )}
-        </div>
-      )}
+      <div className={styles.banners}>
+        <UpdateBanner />
+        <InstallBanner />
+        {!online && !onDevice && (
+          <div className={styles.banner} role="status">
+            <Icon name="wifiOff" />
+            {prefs.offlineReady ? (
+              <>
+                <span>You're offline. Gemini needs the internet.</span>
+                <button className="btn" onClick={() => setPrefs({ brain: 'offline' })}>Switch to On-device</button>
+              </>
+            ) : (
+              <span>You're offline. Gemini needs the internet; download the offline model next time you're online.</span>
+            )}
+          </div>
+        )}
+      </div>
 
       <nav className={styles.nav} aria-label="Screens">
         {TABS.map((t) => (
@@ -107,6 +120,7 @@ export function App() {
       </main>
 
       <ConfirmSheet />
+      <InstallSheet />
       <Toast />
     </div>
   );

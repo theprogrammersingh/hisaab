@@ -1,17 +1,22 @@
-// Service worker: caches the app shell so Hisaab opens with no network after the first visit.
-// Concept: a PWA works offline because this file answers requests from a cache before the network.
+// Service worker: caches the app shell so Hisaab opens with no network, and installs updates when asked.
+// Concept: a PWA. Each version's files live in their own cache; a new version waits until the user says "Update".
 
 const CACHE = 'hisaab-__BUILD_ID__';
 // The build fills this list with the app-shell files (see the plugin in vite.config.ts).
 self.__PRECACHE = [];
 
+// Download the new version's files. We don't take over yet: the open page still needs the old files,
+// so the new version waits until the user taps Update (or every Hisaab tab is closed).
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(self.__PRECACHE)).then(() => self.skipWaiting()),
-  );
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(self.__PRECACHE)));
 });
 
-// A new version was installed: drop the old caches.
+// The page sends this when the user taps Update.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+// This version is now in charge: drop the old versions' caches (not the offline model's).
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -27,20 +32,14 @@ self.addEventListener('fetch', (event) => {
   // Only our own files. Requests to the Gemini API (and to Hugging Face, which Transformers.js
   // caches by itself) are never touched, so conversations and keys are never stored here.
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // The version file is how pages without a service worker spot updates: always ask the network.
+  if (url.pathname.endsWith('/version.json')) return;
 
+  // Pages: this version's own copy, so the HTML always matches the cached scripts. New pages arrive
+  // with the next version of this worker, never piecemeal.
   if (request.mode === 'navigate') {
-    // Pages: answer from the cache at once, and refresh the cached copy in the background.
     event.respondWith(
-      caches.open(CACHE).then(async (cache) => {
-        const cached = await cache.match(request, { ignoreSearch: true });
-        const fresh = fetch(request)
-          .then((response) => {
-            if (response.ok) cache.put(request, response.clone());
-            return response;
-          })
-          .catch(() => cached);
-        return cached || fresh;
-      }),
+      caches.open(CACHE).then(async (cache) => (await cache.match(request, { ignoreSearch: true })) || fetch(request)),
     );
     return;
   }
