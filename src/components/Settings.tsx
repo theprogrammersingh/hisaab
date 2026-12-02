@@ -1,11 +1,12 @@
 // Settings: your Gemini key and model, the brain switch, the offline model, installing, and your data.
 // Concept: one place for everything that stays on this device, including the key.
 import { useEffect, useState } from 'react';
-import { GEMINI_MODELS } from '../agent/models';
-import { getPrefs, setPrefs, usePrefs, type BrainId } from '../lib/prefs';
+import { useKey } from '../lib/key';
+import { setPrefs, usePrefs, type BrainId } from '../lib/prefs';
 import { resetSampleData } from '../lib/store';
 import { Icon, type IconName } from './Icons';
 import { KeyForm } from './KeySetup';
+import { ModelPicker, useModels } from './ModelPicker';
 import { OfflineModel } from './OfflineModel';
 import styles from './Settings.module.css';
 
@@ -17,6 +18,7 @@ const BRAINS: { id: BrainId; label: string; icon: IconName }[] = [
 
 export function Settings() {
   const prefs = usePrefs();
+  const [models, retryModels] = useModels(useKey());
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const base = import.meta.env.BASE_URL;
 
@@ -37,12 +39,8 @@ export function Settings() {
       </div>
 
       <div className={styles.card}>
-        <label htmlFor="model"><h3>Gemini model</h3></label>
-        <select id="model" value={getPrefs().model} onChange={(e) => setPrefs({ model: e.target.value })}>
-          {GEMINI_MODELS.map((m) => (
-            <option key={m.id} value={m.id}>{m.label}</option>
-          ))}
-        </select>
+        <h3>Model</h3>
+        <ModelPicker state={models} onRetry={retryModels} />
       </div>
 
       <div className={styles.card}>

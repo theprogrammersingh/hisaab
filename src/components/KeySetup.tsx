@@ -1,9 +1,11 @@
-// The first-run screen and the key form: paste your own free Gemini key, kept only in this browser.
-// Concept: bring your own key. No server and no shared key, so nobody else pays for your requests.
+// The setup screen: your own free Gemini key and a model, or the offline model, before the first chat.
+// Concept: bring your own key, or bring your own brain. Either way, nobody else pays for your requests.
 import { useState } from 'react';
 import { AI_STUDIO_URL, forgetKey, looksLikeKey, maskKey, saveKey, useKey } from '../lib/key';
-import { setPrefs } from '../lib/prefs';
+import { setPrefs, usePrefs } from '../lib/prefs';
 import { Icon, Robot } from './Icons';
+import { ModelPicker, useModels } from './ModelPicker';
+import { OfflineModel } from './OfflineModel';
 import styles from './KeySetup.module.css';
 
 export function KeyForm() {
@@ -37,7 +39,7 @@ export function KeyForm() {
 
   return (
     <form className={styles.form} onSubmit={submit}>
-      <label htmlFor="gemini-key">Gemini API key</label>
+      <label htmlFor="gemini-key" className="visually-hidden">Gemini API key</label>
       <div className={styles.row}>
         <input
           id="gemini-key" type="password" value={draft} onChange={(e) => setDraft(e.target.value)}
@@ -62,22 +64,49 @@ export function KeyForm() {
 }
 
 export function KeySetup() {
+  const key = useKey();
+  const { model, offlineReady } = usePrefs();
+  const [models, retry] = useModels(key);
+  // Chatting with Gemini needs a saved key and a model from that key's own list.
+  const canStart = typeof models === 'object' && models.ok && models.models.some((m) => m.id === model);
+
   return (
     <main className={styles.setup}>
-      <Robot size={72} />
-      <h1>Welcome to Hisaab</h1>
-      <p className="muted">
-        Hisaab's agent runs on Google's Gemini, using your own free API key. It takes about a minute to get one.
-      </p>
-      <ol className={styles.steps}>
-        <li>Open <a href={AI_STUDIO_URL} target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> and sign in.</li>
-        <li>Tap <strong>Create API key</strong> and copy it.</li>
-        <li>Paste it below.</li>
-      </ol>
-      <KeyForm />
-      <button className="btn btn-ghost" onClick={() => setPrefs({ keySkipped: true })}>
-        Skip for now
-      </button>
+      <header className={styles.intro}>
+        <Robot size={64} />
+        <h1>Set up Hisaab</h1>
+        <p className="muted">Choose how the agent thinks: with Google's free models online, with a small model on this device, or both.</p>
+      </header>
+
+      <section className={styles.card} aria-labelledby="online-title">
+        <p className="label">Online · recommended</p>
+        <h2 id="online-title">Use Google's free models</h2>
+        <h3>1. Your Gemini API key</h3>
+        <p className="small muted">
+          Open <a href={AI_STUDIO_URL} target="_blank" rel="noreferrer">aistudio.google.com/apikey</a>, tap <strong>Create API key</strong>, copy it and paste it here.
+        </p>
+        <KeyForm />
+        <h3>2. Choose a model</h3>
+        <ModelPicker state={models} onRetry={retry} />
+        <button className="btn btn-primary" disabled={!canStart} onClick={() => setPrefs({ brain: 'gemini', setupDone: true })}>
+          <Icon name="chat" /> Start chatting
+        </button>
+      </section>
+
+      <p className={styles.or} aria-hidden="true">or</p>
+
+      <section className={styles.card} aria-labelledby="offline-title">
+        <p className="label">Offline · no key needed</p>
+        <h2 id="offline-title">Run a model on this device</h2>
+        <OfflineModel />
+        {offlineReady && (
+          <button className="btn btn-primary" onClick={() => setPrefs({ brain: 'offline', setupDone: true })}>
+            <Icon name="cpu" /> Start offline
+          </button>
+        )}
+      </section>
+
+      <p className="small muted">You can change the key, the model and the brain any time in Settings.</p>
     </main>
   );
 }
