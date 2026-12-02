@@ -9,7 +9,16 @@ export const useKey = key.use;
 export const getKey = key.get;
 
 export function saveKey(value: string) {
-  key.set(value.trim());
+  key.set(cleanKey(value));
+}
+
+// Tidy what people often paste along with the key: spaces, quotes, or a whole `GEMINI_API_KEY=...` line.
+export function cleanKey(value: string): string {
+  return value
+    .trim()
+    .replace(/^(export\s+)?[A-Z_]*KEY\s*[=:]\s*/i, '')
+    .replace(/^["'`]+|["'`;,]+$/g, '')
+    .trim();
 }
 
 export function forgetKey() {
@@ -21,9 +30,10 @@ export function maskKey(value: string): string {
   return value ? `•••• ${value.slice(-4)}` : '';
 }
 
-// A light check that catches obvious paste mistakes; Google does the real check.
+// A light check that catches obvious paste mistakes (a sentence, a half-copied key). Key formats change,
+// for example newer keys can start with "AQ." and contain dots, so Google does the real check.
 export function looksLikeKey(value: string): boolean {
-  return /^[A-Za-z0-9_-]{20,}$/.test(value.trim());
+  return /^[\x21-\x7E]{20,}$/.test(cleanKey(value));
 }
 
 export const AI_STUDIO_URL = 'https://aistudio.google.com/apikey';
