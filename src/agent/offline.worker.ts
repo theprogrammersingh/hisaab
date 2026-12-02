@@ -33,8 +33,9 @@ async function pickDevice(cpu: boolean): Promise<Device> {
 async function loadOn(spec: OfflineModelSpec, target: Device): Promise<Loaded> {
   const progress_callback = progressReporter(post);
   // Transformers.js keeps the files in the browser cache, so the second load works offline.
-  const tokenizer = await AutoTokenizer.from_pretrained(spec.id, { progress_callback });
+  const tokenizer = await AutoTokenizer.from_pretrained(spec.id, { revision: spec.revision, progress_callback });
   const model = await AutoModelForCausalLM.from_pretrained(spec.id, {
+    revision: spec.revision,
     dtype: spec.dtype[target] as never,
     device: target,
     progress_callback,
@@ -73,7 +74,7 @@ async function loadModel({ cpu, allowFallback, spec }: LoadOptions): Promise<Loa
   device = await pickDevice(cpu);
   try {
     const loaded = device === 'webgpu' ? await loadOnGpu(spec) : await loadOn(spec, 'wasm');
-    await pruneModelFiles(spec.id, cacheKey(spec, device)).catch(() => undefined); // older files can go
+    await pruneModelFiles(spec, cacheKey(spec, device)).catch(() => undefined); // older files can go
     return loaded;
   } catch (err) {
     if (!(err instanceof Error) || err.message !== GPU_FAILED) throw err;
@@ -82,7 +83,7 @@ async function loadModel({ cpu, allowFallback, spec }: LoadOptions): Promise<Loa
     // Setting up: carry on with the CPU version. Mid-chat: don't start a big download unasked.
     if (!allowFallback) throw err;
     const loaded = await loadOn(spec, 'wasm');
-    await pruneModelFiles(spec.id, cacheKey(spec, 'wasm')).catch(() => undefined);
+    await pruneModelFiles(spec, cacheKey(spec, 'wasm')).catch(() => undefined);
     return loaded;
   }
 }

@@ -53,6 +53,9 @@ export type Device = 'webgpu' | 'wasm';
 export type OfflineModelSpec = {
   key: 'qwen' | 'functiongemma';
   id: string; // Hugging Face repo
+  // A commit on that repo, not "main": a new upload then changes every file's URL, so devices holding
+  // the old files are asked to download again (offline-status.ts) instead of mixing old and new.
+  revision: string;
   name: string;
   format: 'qwen' | 'functiongemma'; // how prompts and calls are written (qwen-format.ts, functiongemma-format.ts)
   dtype: Record<Device, string>;
@@ -64,6 +67,7 @@ export const OFFLINE_MODELS: Record<OfflineModelSpec['key'], OfflineModelSpec> =
   qwen: {
     key: 'qwen',
     id: 'onnx-community/Qwen3-0.6B-ONNX',
+    revision: 'main',
     name: 'Qwen3-0.6B',
     format: 'qwen',
     // GPU: q4f16. CPU: q8, smaller than q4 (919 MB) on the CPU, which matters on phones.
@@ -75,6 +79,7 @@ export const OFFLINE_MODELS: Record<OfflineModelSpec['key'], OfflineModelSpec> =
   functiongemma: {
     key: 'functiongemma',
     id: 'programmersingh/hisaab-functiongemma',
+    revision: '1b97a1a3075a7094c93068a5c76453c2a5ea5c38', // v2 fine-tune, uploaded 2 Dec 2026
     name: 'FunctionGemma 270M, fine-tuned for Hisaab',
     format: 'functiongemma',
     dtype: { webgpu: 'q4f16', wasm: 'q4f16' },
@@ -94,9 +99,9 @@ export function offlineModel(): OfflineModelSpec {
 export const OFFLINE_BETA_NOTE =
   "Beta: this model is only partly trained, so it makes lots of mistakes. Check what it adds or deletes, and use Gemini for anything that matters.";
 
-// How a model file appears in the browser cache's URLs: the repo and the file, so two models'
-// files with the same name never get mixed up.
-export const cacheKey = (spec: OfflineModelSpec, device: Device) => `${spec.id}/resolve/main/onnx/${spec.file[device]}`;
+// How a model file appears in the browser cache's URLs: the repo, the commit and the file, so two
+// models' (or two versions') files with the same name never get mixed up.
+export const cacheKey = (spec: OfflineModelSpec, device: Device) => `${spec.id}/resolve/${spec.revision}/onnx/${spec.file[device]}`;
 
 export function hasWebGPU(): boolean {
   return typeof navigator !== 'undefined' && 'gpu' in navigator;

@@ -35,6 +35,7 @@ A front-end-only, bring-your-own-key PWA expense tracker with a function-calling
 - Expense ids are UUIDs (`crypto.randomUUID`). Tool results give models `shortId()` (8 characters) and tools resolve ids with `store.findExpense`, so older 6-character ids keep working. The FunctionGemma training data uses 8-hex-character ids to match.
 - The app frame is `position: fixed` and `<html class="app-shell">` (set by `lib/viewport.ts`) stops the page scrolling, so mobile keyboards can't push the tab bar off screen. Screens scroll inside `<main>`.
 - Stop: an `AbortController` per message; `loop.ts` ends with a "Stopped." model turn so the history stays valid. Both brains take the signal (Gemini `abortSignal`, the worker's `InterruptableStoppingCriteria`).
+- The offline model loads from a pinned Hugging Face commit (`revision` in `models.ts`), not `main`. After uploading a new browser file, set `revision` to the upload's commit: devices holding the old files are then asked to download again, and the old files are deleted.
 - Studio's persona is sent to Gemini only; the on-device model gets the plain system instruction.
 - Effects must use block bodies: in current Chrome `scrollIntoView()` returns a Promise, and an arrow-expression effect returns it to React as a cleanup, which crashes the app.
 
