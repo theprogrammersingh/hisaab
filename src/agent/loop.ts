@@ -28,7 +28,7 @@ export async function runAgent(history: Turn[], userText: string, setup: LoopSet
   for (let step = 1; step <= MAX_STEPS; step++) {
     // 2. Ask the current brain to decide.
     onPhase(brain.thinking);
-    const decision = await brain.decide(contents, declarations, system);
+    const decision = await brain.decide(contents, declarations, system, onPhase);
     contents.push(decision.turn); // kept exactly as the brain returned it
 
     // 3. Text: that's the answer. Stop.

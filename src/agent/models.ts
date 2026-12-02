@@ -48,10 +48,15 @@ export async function fetchAvailableModels(key: string): Promise<Availability> {
   return { ok: true, models: FREE_MODELS.filter((m) => found.has(m.id)) };
 }
 
+export type Device = 'webgpu' | 'wasm';
+
 export const OFFLINE_MODEL = {
   id: 'onnx-community/Qwen3-0.6B-ONNX',
   name: 'Qwen3-0.6B',
-  // Approximate download sizes in MB: q4f16 on WebGPU, q8 on WASM (model file plus tokenizer).
+  // GPU: q4f16. CPU: q8, smaller than q4 (919 MB) on the CPU, which matters on phones.
+  dtype: { webgpu: 'q4f16', wasm: 'q8' } as Record<Device, string>,
+  file: { webgpu: 'model_q4f16.onnx', wasm: 'model_quantized.onnx' } as Record<Device, string>,
+  // Approximate download sizes in MB (model file plus tokenizer).
   sizeMbWebGPU: 585,
   sizeMbWasm: 630,
 };

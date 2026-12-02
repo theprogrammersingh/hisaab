@@ -50,7 +50,8 @@ export type Decision =
 export type Brain = {
   id: 'gemini' | 'offline';
   thinking: string; // the loader line while this brain decides
-  decide: (contents: Turn[], declarations: Declaration[], system: string) => Promise<Decision>;
+  // onPhase lets a brain update the loader line, e.g. while the offline model loads.
+  decide: (contents: Turn[], declarations: Declaration[], system: string, onPhase?: (text: string) => void) => Promise<Decision>;
 };
 
 export type CallStatus = 'running' | 'done' | 'error' | 'blocked' | 'declined';

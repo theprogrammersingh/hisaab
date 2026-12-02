@@ -1,29 +1,14 @@
-// decide() for the offline brain: asks the Qwen3 worker and turns its <tool_call> blocks into calls.
+// decide() for the offline brain: asks the model in its worker and turns its output into tool calls.
 // Concept: the brain is swappable. Same Decision shape as Gemini, so the loop doesn't change.
 import { getPrefs, setPrefs } from '../lib/prefs';
-import { quickReply } from './offline-replies';
-import { BrainError, type Brain, type Declaration, type Decision, type ToolCall, type Turn } from './types';
-
-export const OFFLINE_FAILED = "The offline model couldn't work that out. Try a simpler request or switch to Gemini.";
-const GPU_FAILED_TEXT =
-  "Your device's graphics chip couldn't run the offline model, so Hisaab will use the processor instead. " +
-  'Download the processor version in Settings (it runs slower, but works), or switch to Gemini.';
-
-const MEMORY = /bad_alloc|out of memory|memory access out of bounds|allocation failed|could not allocate|aborted\(/i;
-const NETWORK = /failed to fetch|networkerror|network error|load failed|err_internet|offline/i;
-
-// Turns runtime errors into advice people can act on. "std::bad_alloc" means memory, not the network.
-export function offlineErrorText(err: unknown): string {
-  const text = err instanceof Error ? err.message : String(err);
-  if (MEMORY.test(text)) {
-    return "This device ran out of memory loading the offline model. Close other apps and browser tabs, then try again. If it still fails, this device can't run it: use Gemini instead.";
-  }
-  if (NETWORK.test(text)) return 'The download stopped. Check your connection and try again; finished parts are kept.';
-  return `The offline model failed to load: ${text}`;
-}
+import { quickReply, resultReply } from './offline-replies';
+import { GPU_FAILED_TEXT, markModelLoading, offlineErrorText } from './offline-status';
+import { qwenMessages, qwenParse, qwenTemplate } from './qwen-format';
+import { BrainError, type Brain, type Declaration, type Decision, type Turn } from './types';
 
 type Pending = { resolve: (value: string) => void; reject: (error: Error) => void };
 let worker: Worker | null = null;
+let ready = false; // the model is loaded in this tab's worker
 let nextId = 1;
 const pending = new Map<number, Pending>();
 const progressListeners = new Set<(loaded: number, total: number) => void>();
@@ -34,10 +19,9 @@ function getWorker(): Worker {
   worker = new Worker(new URL('./offline.worker.ts', import.meta.url), { type: 'module' });
   worker.addEventListener('message', (event: MessageEvent) => {
     const { type, id, text, message, loaded, total, file } = event.data;
-    if (type === 'loaded' && file) setPrefs({ offlineFile: file });
+    if (type === 'loaded' && file) setPrefs({ offlineFile: file, offlineCrashed: false });
     if (type === 'progress') progressListeners.forEach((listener) => listener(loaded, total));
-    // WebGPU failed here: use the CPU from now on, on this device.
-    if (type === 'gpu-failed') setPrefs({ offlineCpu: true });
+    if (type === 'gpu-failed') setPrefs({ offlineCpu: true }); // WebGPU failed twice here: use the CPU
     const request = pending.get(id);
     if (!request) return;
     pending.delete(id);
@@ -55,90 +39,79 @@ function ask(message: object): Promise<string> {
   });
 }
 
+// One tab at a time: two copies of the model don't fit in a phone's memory.
+let releaseLock: (() => void) | null = null;
+async function claimModel(): Promise<boolean> {
+  if (releaseLock || !navigator.locks) return true;
+  return new Promise((resolve) => {
+    navigator.locks.request('hisaab-offline-model', { ifAvailable: true }, (lock) => {
+      resolve(Boolean(lock));
+      // Held while this tab has the model: until it's removed, or the tab closes.
+      return lock ? new Promise<void>((release) => (releaseLock = release)) : undefined;
+    });
+  });
+}
+
 // Downloads the model the first time (with progress), or loads it from the browser cache after that.
 // Only a download the user started may switch to the bigger CPU version when the GPU fails.
 export async function loadOfflineModel(onProgress?: (loaded: number, total: number) => void, allowFallback = false): Promise<void> {
+  if (ready) return;
+  if (!(await claimModel())) throw new Error('OTHER_TAB');
   if (onProgress) progressListeners.add(onProgress);
+  markModelLoading(true);
   try {
     await ask({ type: 'load', allowFallback });
+    ready = true;
   } finally {
+    markModelLoading(false);
     if (onProgress) progressListeners.delete(onProgress);
   }
 }
 
-// The downloaded files can change (a newer app version, or the GPU-to-CPU switch). If the file this
-// device needs isn't cached, ask for a download in Settings rather than starting one mid-chat.
-export async function checkOfflineFiles(): Promise<void> {
-  const { offlineReady, offlineFile, offlineCpu, brain } = getPrefs();
-  if (!offlineReady || !('caches' in window)) return;
-  // Downloads from before this check didn't record the file: accept either current one.
-  const wanted = offlineFile ? [offlineFile] : offlineCpu ? ['model_quantized.onnx'] : ['model_q4f16.onnx', 'model_quantized.onnx'];
-  const urls = (await (await caches.open('transformers-cache')).keys()).map((request) => request.url);
-  const found = wanted.find((file) => urls.some((url) => url.endsWith(`/${file}`)));
-  if (found) setPrefs({ offlineFile: found });
-  else setPrefs({ offlineReady: false, brain: brain === 'offline' ? 'gemini' : brain });
+// Stop this tab's copy (to switch device, or before deleting the files) and let other tabs have it.
+export function stopOfflineModel() {
+  worker?.terminate();
+  worker = null;
+  ready = false;
+  pending.clear();
+  releaseLock?.();
+  releaseLock = null;
 }
 
 export async function removeOfflineModel(): Promise<void> {
-  worker?.terminate();
-  worker = null;
-  pending.clear();
+  stopOfflineModel();
   await caches.delete('transformers-cache');
 }
 
-// Gemini-shaped turns → the chat messages Qwen's template expects.
-function toMessages(contents: Turn[], system: string) {
-  const messages: Record<string, unknown>[] = [{ role: 'system', content: system }];
-  for (const turn of contents) {
-    const parts = (turn.parts ?? []).filter((p) => !p.thought);
-    const text = parts.map((p) => p.text ?? '').join('');
-    const calls = parts.filter((p) => p.functionCall).map((p) => ({ type: 'function', function: { name: p.functionCall?.name, arguments: p.functionCall?.args ?? {} } }));
-    const results = parts.filter((p) => p.functionResponse);
-    if (results.length) {
-      results.forEach((p) => messages.push({ role: 'tool', content: JSON.stringify(p.functionResponse?.response ?? {}) }));
-    } else if (turn.role === 'model') {
-      messages.push({ role: 'assistant', content: text, ...(calls.length ? { tool_calls: calls } : {}) });
-    } else {
-      messages.push({ role: 'user', content: text });
-    }
+// Only this exchange, from the user's latest message: a small model copies old replies otherwise.
+function currentExchange(contents: Turn[]): Turn[] {
+  for (let i = contents.length - 1; i >= 0; i--) {
+    if (contents[i].role === 'user' && contents[i].parts?.some((p) => p.text)) return contents.slice(i);
   }
-  return messages;
+  return contents;
 }
 
-// Qwen writes calls as <tool_call>{"name": ..., "arguments": {...}}</tool_call>.
-export function parseOutput(raw: string): Decision {
-  const clean = raw.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-  const calls: ToolCall[] = [];
-  for (const match of clean.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g)) {
-    try {
-      const parsed = JSON.parse(match[1]);
-      const args = typeof parsed.arguments === 'string' ? JSON.parse(parsed.arguments) : parsed.arguments;
-      if (typeof parsed.name === 'string') calls.push({ name: parsed.name, args: args ?? {} });
-    } catch {
-      // Not valid JSON: skip it. If nothing usable is left we show the "couldn't work that out" message.
-    }
-  }
-  if (calls.length) {
-    return { kind: 'calls', calls, turn: { role: 'model', parts: calls.map((c) => ({ functionCall: { name: c.name, args: c.args } })) } };
-  }
-  if (!clean || clean.includes('<tool_call>')) throw new BrainError(OFFLINE_FAILED, 'offline');
-  return { kind: 'text', text: clean, turn: { role: 'model', parts: [{ text: clean }] } };
-}
+const textDecision = (text: string): Decision => ({ kind: 'text', text, turn: { role: 'model', parts: [{ text }] } });
 
-async function decide(contents: Turn[], declarations: Declaration[], system: string): Promise<Decision> {
-  const tools = declarations.map((d) => ({
-    type: 'function',
-    function: { name: d.name, description: d.description, parameters: d.parametersJsonSchema },
-  }));
+async function decide(contents: Turn[], declarations: Declaration[], system: string, onPhase?: (text: string) => void): Promise<Decision> {
+  const last = contents[contents.length - 1];
   // After add or delete, confirm in plain words: a second pass of the model would take as long as the first.
-  const quick = quickReply(contents[contents.length - 1]);
-  if (quick) return { kind: 'text', text: quick, turn: { role: 'model', parts: [{ text: quick }] } };
+  const quick = quickReply(last);
+  if (quick) return textDecision(quick);
   try {
-    await loadOfflineModel();
-    return parseOutput(await ask({ type: 'generate', messages: toMessages(contents, system), tools }));
+    if (!ready) {
+      onPhase?.('Loading the offline model…');
+      await loadOfflineModel((loaded, total) => total && onPhase?.(`Loading the offline model… ${Math.round((loaded / total) * 100)}%`));
+      onPhase?.(offlineBrain.thinking);
+    }
+    const messages = qwenMessages(currentExchange(contents), system);
+    const decision = qwenParse(await ask({ type: 'generate', messages, template: qwenTemplate(declarations), keepSpecial: false, maxTokens: 128 }));
+    // Words after a list or a total: show the tool's real numbers rather than the model's version.
+    return decision.kind === 'text' ? textDecision(resultReply(last) ?? decision.text) : decision;
   } catch (err) {
     if (err instanceof BrainError) throw err;
     if (err instanceof Error && err.message === 'GPU_FAILED') {
+      ready = false;
       setPrefs({ offlineReady: false, brain: 'gemini' });
       throw new BrainError(GPU_FAILED_TEXT, 'offline');
     }

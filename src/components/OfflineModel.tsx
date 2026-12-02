@@ -1,8 +1,9 @@
-// The offline model manager: shows the size, downloads Qwen3-0.6B on a tap, and removes it again.
+// The offline model manager: shows the size, downloads the model on a tap, and removes it again.
 // Concept: on-device AI. Download once at home, then the agent works with no internet at all.
 import { useState } from 'react';
 import { OFFLINE_MODEL, hasWebGPU, offlineDownloadMb } from '../agent/models';
-import { loadOfflineModel, offlineErrorText, removeOfflineModel } from '../agent/offline-brain';
+import { loadOfflineModel, removeOfflineModel, stopOfflineModel } from '../agent/offline-brain';
+import { offlineErrorText } from '../agent/offline-status';
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { Icon } from './Icons';
 import { ProgressRing } from './Loader';
@@ -15,7 +16,7 @@ const lowMemory = memoryGb !== undefined && memoryGb < 4;
 type State = { kind: 'idle' } | { kind: 'downloading'; loaded: number; total: number } | { kind: 'failed'; message: string };
 
 export function OfflineModel() {
-  const { offlineReady, brain, offlineCpu } = usePrefs();
+  const { offlineReady, brain, offlineCpu, offlineCrashed } = usePrefs();
   const gpu = hasWebGPU() && !offlineCpu;
   const [state, setState] = useState<State>({ kind: 'idle' });
 
@@ -29,6 +30,12 @@ export function OfflineModel() {
     } catch (err) {
       setState({ kind: 'failed', message: offlineErrorText(err) });
     }
+  }
+
+  // Downloads the GPU version on the next tap; the CPU copy is deleted once the GPU works.
+  function retryGpu() {
+    stopOfflineModel();
+    setPrefs({ offlineCpu: false, offlineReady: false, brain: brain === 'offline' ? 'gemini' : brain });
   }
 
   async function remove() {
@@ -47,7 +54,16 @@ export function OfflineModel() {
         It handles one step at a time well; Gemini is better at multi-step requests.
       </p>
       {offlineCpu && hasWebGPU() && (
-        <p className="small muted">This device's graphics chip couldn't run the model, so it uses the processor instead. Replies are slower.</p>
+        <div className={styles.note}>
+          <p className="small muted">This device's graphics chip couldn't run the model, so it uses the processor instead. Replies are much slower.</p>
+          <button className="btn" onClick={retryGpu}>Try the graphics chip again</button>
+        </div>
+      )}
+      {offlineCrashed && (
+        <p className={`small ${styles.warn}`} role="alert">
+          Last time, the page closed while the offline model was loading. That usually means this device doesn't have enough
+          memory for it. Close other apps and try again, or use Gemini.
+        </p>
       )}
       {lowMemory && !offlineReady && (
         <p className="small muted">
