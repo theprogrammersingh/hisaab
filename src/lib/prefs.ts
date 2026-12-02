@@ -1,31 +1,29 @@
-// Which brain answers, which Gemini model it uses, and whether the offline model is downloaded.
+// Which brain answers, which Gemini model it uses, and whether setup and the offline download are done.
 // Concept: the brain switch. Same tools and loop; only the "decide" step changes.
 import { persisted } from './persisted';
-import { DEFAULT_MODEL, GEMINI_MODELS } from '../agent/models';
+import { DEFAULT_MODEL } from '../agent/models';
 
 export type BrainId = 'gemini' | 'offline';
 
 export type Prefs = {
   brain: BrainId;
-  model: string;
+  model: string; // a model id checked against the key's model list in setup
   offlineReady: boolean; // the offline model has been downloaded to this browser
-  keySkipped: boolean; // the user chose to skip the first-run key screen
+  setupDone: boolean; // the user finished the setup screen (a key and model, or the offline model)
 };
 
 const prefs = persisted<Prefs>('hisaab.prefs', () => ({
   brain: 'gemini',
   model: DEFAULT_MODEL,
   offlineReady: false,
-  keySkipped: false,
+  setupDone: false,
 }));
 
 export const usePrefs = prefs.use;
 
 export function getPrefs(): Prefs {
   const current = prefs.get();
-  // A model removed from the list falls back to the default.
-  const known = GEMINI_MODELS.some((m) => m.id === current.model);
-  return known ? current : { ...current, model: DEFAULT_MODEL };
+  return current.model ? current : { ...current, model: DEFAULT_MODEL };
 }
 
 export function setPrefs(patch: Partial<Prefs>) {

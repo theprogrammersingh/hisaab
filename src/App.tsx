@@ -9,7 +9,6 @@ import { KeySetup } from './components/KeySetup';
 import { Settings } from './components/Settings';
 import { Studio } from './components/Studio';
 import { Toast } from './components/Toast';
-import { useKey } from './lib/key';
 import { setPrefs, usePrefs } from './lib/prefs';
 import styles from './App.module.css';
 
@@ -37,7 +36,6 @@ function tabFromHash(): Tab {
 }
 
 export function App() {
-  const key = useKey();
   const prefs = usePrefs();
   const online = useOnline();
   const [tab, setTab] = useState<Tab>(tabFromHash);
@@ -49,7 +47,8 @@ export function App() {
     if (main) main.scrollTop = tab === 'chat' ? main.scrollHeight : 0;
   }, [tab]);
 
-  if (!key && !prefs.keySkipped) return <KeySetup />;
+  // First visit: set up a key and model, or the offline model, before chatting.
+  if (!prefs.setupDone) return <KeySetup />;
 
   const onDevice = prefs.brain === 'offline';
   // Every screen stays mounted, so the chat survives a trip to Settings. CSS shows the active one.
@@ -63,7 +62,7 @@ export function App() {
         <span key={`${prefs.brain}-${online}`} className={styles.badge} aria-live="polite">
           {!online && <Icon name="wifiOff" className={`icon ${styles.offlineIcon}`} />}
           <Icon name={onDevice ? 'cpu' : 'cloud'} />
-          {onDevice ? 'On-device' : 'Gemini'}
+          {onDevice ? 'On-device' : prefs.model.startsWith('gemma') ? 'Gemma' : 'Gemini'}
         </span>
       </header>
 
