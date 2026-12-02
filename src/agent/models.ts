@@ -74,7 +74,7 @@ export const OFFLINE_MODELS: Record<OfflineModelSpec['key'], OfflineModelSpec> =
   // FunctionGemma 270M, fine-tuned on Hisaab's tools (training/ on the solution branch).
   functiongemma: {
     key: 'functiongemma',
-    id: 'theprogrammersingh/hisaab-functiongemma',
+    id: 'programmersingh/hisaab-functiongemma',
     name: 'FunctionGemma 270M (Hisaab)',
     format: 'functiongemma',
     dtype: { webgpu: 'q4f16', wasm: 'q4f16' },
