@@ -14,6 +14,6 @@ It isn't tied to Hisaab or to Nepal. Each training chat imagines an app: its nam
 | `to_onnx.py` | Puts the trained weights into onnx-community's `q4f16` browser graph. `--check` with the base weights must rebuild the original file exactly. |
 | `eval_onnx.mjs` | Scores the browser file on the test set in Node, with the app's own parser (`node training/eval_onnx.mjs MODEL test.jsonl [LIMIT] [WRONG_JSONL]`). |
 
-The order: change the tools in the app, run `export-tools.mjs`, run the notebook in Colab, then `to_onnx.py` and upload the result next to the weights.
+The order: change the tools in the app, run `export-tools.mjs`, run the notebook in Colab, then `to_onnx.py` and upload the result next to the weights. Last, set `revision` in `src/agent/models.ts` to the upload's commit, so devices with the old model download the new one.
 
 Dates: the model copies the user's words (`yesterday`, `last friday`, `28 nov`) and the app turns them into `YYYY-MM-DD`. A 270M model is unreliable at date maths; code isn't.
