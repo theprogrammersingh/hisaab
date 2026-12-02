@@ -42,6 +42,7 @@ export function Settings() {
             return (
               <button key={b.id} role="radio" aria-checked={prefs.brain === b.id} disabled={unavailable} onClick={() => setPrefs({ brain: b.id })}>
                 <Icon name={b.icon} /> {b.label}
+                {b.id === 'offline' && <span className="beta">Beta</span>}
               </button>
             );
           })}

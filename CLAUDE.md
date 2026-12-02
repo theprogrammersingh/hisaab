@@ -4,7 +4,7 @@ Notes for working on Hisaab, the teaching app for the "Hisaab: Give Your App Han
 
 ## What it is
 
-A front-end-only, bring-your-own-key PWA expense tracker with a function-calling agent. Two brains share one loop: Gemini (online, the user's own key, called straight from the browser) and Qwen3-0.6B (offline, Transformers.js in a Web Worker). Static files only; deployed to GitHub Pages on the custom domain https://hisaab.programmersingh.dev (site root, `public/CNAME`).
+A front-end-only, bring-your-own-key PWA expense tracker with a function-calling agent. Two brains share one loop: Gemini (online, the user's own key, called straight from the browser) and a fine-tuned FunctionGemma 270M (offline, beta, Transformers.js in a Web Worker; Qwen3-0.6B is still selectable). Static files only; deployed to GitHub Pages on the custom domain https://hisaab.programmersingh.dev (site root, `public/CNAME`).
 
 ## Commands
 
@@ -20,7 +20,7 @@ A front-end-only, bring-your-own-key PWA expense tracker with a function-calling
 - `src/lib/`: `persisted.ts` (localStorage + `useSyncExternalStore`), `store.ts`, `studio.ts`, `key.ts`, `prefs.ts`, `platform.ts` (how this browser installs apps), `install.ts`, `update.ts` (service worker registration and update checks)
 - `src/components/`: one screen or widget per file, each with its own CSS Module
 - `src/styles/tokens.css`: Be Programming Nerd design tokens; `landing.css` for the landing page
-- `training/` (solution branch only): the FunctionGemma fine-tune: dataset generator, Colab notebook, `to_onnx.py`. The offline model is chosen in `models.ts` (`offlineModel()`); localStorage `hisaab.offlineModel = functiongemma` tries the fine-tune.
+- `training/` (solution branch only): the FunctionGemma fine-tune: dataset generator, Colab notebook, `to_onnx.py`. The offline model is chosen in `models.ts` (`offlineModel()`): the FunctionGemma fine-tune, shown everywhere with a Beta pill (`.beta` in `tokens.css`) and `OFFLINE_BETA_NOTE` until a fully trained version replaces it; localStorage `hisaab.offlineModel = qwen` switches back to Qwen.
 - `public/sw.js`: hand-written service worker; `vite.config.ts` injects the precache list and build id at build time and writes `dist/version.json`. A new worker waits for the page's `SKIP_WAITING` message (the Update button); never add `skipWaiting()` to `install`, or open pages lose their lazily loaded chunks.
 
 ## Rules

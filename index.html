@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Hisaab · An expense tracker whose AI agent has hands</title>
-    <meta name="description" content="Hisaab is a free, open-source PWA expense tracker with an AI agent that calls the app's own functions. Bring your own free Gemini key, or run Qwen3-0.6B on your device with no internet." />
+    <meta name="description" content="Hisaab is a free, open-source PWA expense tracker with an AI agent that calls the app's own functions. Bring your own free Gemini key, or run a small model on your device with no internet (beta)." />
     <link rel="canonical" href="https://hisaab.programmersingh.dev/" />
     <meta name="theme-color" content="#14161A" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
@@ -38,7 +38,7 @@
         "@type": "WebApplication",
         "name": "Hisaab",
         "url": "https://hisaab.programmersingh.dev/",
-        "description": "A mobile-first PWA expense tracker with an AI agent that calls the app's own functions. Bring your own free Gemini API key, or run Qwen3-0.6B on your device with no internet.",
+        "description": "A mobile-first PWA expense tracker with an AI agent that calls the app's own functions. Bring your own free Gemini API key, or run a small model on your device with no internet (beta).",
         "applicationCategory": "FinanceApplication",
         "operatingSystem": "Any",
         "browserRequirements": "Requires JavaScript. WebGPU recommended for offline mode.",
@@ -58,7 +58,7 @@
           { "@type": "Question", "name": "How does the agent decide which function to call?", "acceptedAnswer": { "@type": "Answer", "text": "Every function comes with a name, a description and its parameters, and the model picks the one whose description best fits your message. The app runs it, returns the result to the model, and repeats for up to six steps until the model answers in words." } },
           { "@type": "Question", "name": "Is my API key safe?", "acceptedAnswer": { "@type": "Answer", "text": "Your Gemini key is stored only in your browser's local storage and is sent only to Google's Gemini API, never to any other server. Anyone with access to your browser can read it, so use a free key from AI Studio that you don't use anywhere else." } },
           { "@type": "Question", "name": "Does it work offline?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. After your first visit the app opens with no internet, and once you download the offline model the agent itself runs on your device, even in airplane mode." } },
-          { "@type": "Question", "name": "Which model runs offline?", "acceptedAnswer": { "@type": "Answer", "text": "Qwen3-0.6B (onnx-community/Qwen3-0.6B-ONNX) runs in a Web Worker with Transformers.js, on WebGPU when available and WebAssembly otherwise. It downloads only when you tap Download: about 0.6 GB with WebGPU, or about 0.9 GB without." } }
+          { "@type": "Question", "name": "Which model runs offline?", "acceptedAnswer": { "@type": "Answer", "text": "FunctionGemma 270M, fine-tuned for Hisaab's tools (programmersingh/hisaab-functiongemma), runs in a Web Worker with Transformers.js, on WebGPU when available and WebAssembly otherwise. It is in beta: only partly trained so far, so it makes lots of mistakes. It downloads only when you tap Download: about 450 MB." } }
         ]
       }
     </script>
@@ -122,8 +122,8 @@
             <p>Your browser sends the conversation straight to Google's Gemini API with your own free key. No server in between, and nobody else pays for it.</p>
           </div>
           <div class="card">
-            <h3>Qwen3-0.6B, on your device</h3>
-            <p>Download the model once and the same tools, prompt and loop run with no internet at all, in a Web Worker with Transformers.js.</p>
+            <h3>FunctionGemma, on your device <span class="beta">Beta</span></h3>
+            <p>Download the model once and the same tools, prompt and loop run with no internet at all, in a Web Worker with Transformers.js. It's only partly trained so far, so it makes lots of mistakes.</p>
           </div>
         </div>
       </section>
@@ -142,7 +142,7 @@
           <h3>Does it work offline?</h3>
           <p>Yes. After your first visit the app opens with no internet, and once you download the offline model the agent itself runs on your device, even in airplane mode.</p>
           <h3>Which model runs offline?</h3>
-          <p>Qwen3-0.6B (<code>onnx-community/Qwen3-0.6B-ONNX</code>) runs in a Web Worker with Transformers.js, on WebGPU when available and WebAssembly otherwise. It downloads only when you tap Download: about 0.6 GB with WebGPU, or about 0.9 GB without.</p>
+          <p>FunctionGemma 270M, fine-tuned for Hisaab's tools (<code>programmersingh/hisaab-functiongemma</code>), runs in a Web Worker with Transformers.js, on WebGPU when available and WebAssembly otherwise. It is in beta: only partly trained so far, so it makes lots of mistakes. It downloads only when you tap Download: about 450 MB.</p>
         </div>
       </section>
 

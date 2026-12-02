@@ -7,7 +7,7 @@ It is the teaching app for the **"Hisaab: Give Your App Hands"** Build Zone at D
 - **Live app:** https://hisaab.programmersingh.dev/app/
 - **About page:** https://hisaab.programmersingh.dev/
 
-The app is front end only and bring-your-own-key: you paste your own free Gemini API key, it stays in your browser, and the app calls Gemini directly. A second brain, Qwen3-0.6B running on your device with Transformers.js, makes the same decisions with no internet.
+The app is front end only and bring-your-own-key: you paste your own free Gemini API key, it stays in your browser, and the app calls Gemini directly. A second brain, in beta, makes the same decisions with no internet: FunctionGemma 270M, fine-tuned for Hisaab's tools and running on your device with Transformers.js. It's only partly trained so far, so it makes lots of mistakes.
 
 ## Start in 2 minutes
 
@@ -41,7 +41,7 @@ Each workshop idea lives in exactly one file.
 | The agent loop: decide, run tools, repeat (max 6 steps) | [`src/agent/loop.ts`](src/agent/loop.ts) |
 | The system instruction | [`src/agent/prompt.ts`](src/agent/prompt.ts) |
 | Calling Gemini with your key | [`src/agent/gemini-brain.ts`](src/agent/gemini-brain.ts) |
-| The offline brain (Qwen3-0.6B in a Web Worker) | [`src/agent/offline-brain.ts`](src/agent/offline-brain.ts), [`src/agent/offline.worker.ts`](src/agent/offline.worker.ts) |
+| The offline brain (FunctionGemma 270M in a Web Worker, beta) | [`src/agent/offline-brain.ts`](src/agent/offline-brain.ts), [`src/agent/offline.worker.ts`](src/agent/offline.worker.ts) |
 | Saving, reading and forgetting your key | [`src/lib/key.ts`](src/lib/key.ts) |
 | Expenses in `localStorage` | [`src/lib/store.ts`](src/lib/store.ts) |
 | Agent Studio settings | [`src/lib/studio.ts`](src/lib/studio.ts) |
@@ -109,7 +109,7 @@ Stretch: ask the agent to share your spending summary. `shareSummary` opens your
 2. Switch the brain to **On-device**. The header badge changes.
 3. Turn on airplane mode and say "add 250 for lunch".
 
-The offline brain uses the same declarations, prompt, tools and loop; only `decide()` changes. Qwen3-0.6B is good at one tool call per request; two-step tasks (list, then delete) are less reliable, and the confirmation sheet and validation catch its mistakes.
+The offline brain uses the same declarations, prompt, tools and loop; only `decide()` changes. It's a fine-tune of Google's FunctionGemma 270M, still in beta: it gets common requests right but makes lots of mistakes on unusual wording, and the confirmation sheet and validation catch the worst of them. The training code is in `training/` on the `solution` branch. To use the previous offline model, Qwen3-0.6B, set localStorage `hisaab.offlineModel` to `qwen` and reload.
 
 No Gemini key? If you are under 18 or have no Google account, pair up with someone who has one and work on one phone.
 
@@ -169,7 +169,7 @@ Vite, React and TypeScript, with four runtime dependencies: `react`, `react-dom`
 - Design: the Be Programming Nerd design system. Logo files are used as supplied.
 - Fonts: Noto Sans and JetBrains Mono, SIL Open Font License, self-hosted.
 - Icons: [Lucide](https://lucide.dev), ISC licence.
-- Offline model: [Qwen3-0.6B](https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX), Apache 2.0, run with [Transformers.js](https://huggingface.co/docs/transformers.js).
+- Offline model: [hisaab-functiongemma](https://huggingface.co/programmersingh/hisaab-functiongemma), a fine-tune of Google's [FunctionGemma 270M](https://huggingface.co/google/functiongemma-270m-it), provided under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms); run with [Transformers.js](https://huggingface.co/docs/transformers.js). The earlier offline model, [Qwen3-0.6B](https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX), is Apache 2.0.
 
 ## Licence
 
