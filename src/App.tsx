@@ -72,6 +72,7 @@ export function App() {
           {!online && <Icon name="wifiOff" className={`icon ${styles.offlineIcon}`} />}
           <Icon name={onDevice ? 'cpu' : 'cloud'} />
           {onDevice ? 'On-device' : prefs.model.startsWith('gemma') ? 'Gemma' : 'Gemini'}
+          {onDevice && <span className="beta">Beta</span>}
         </span>
       </header>
 

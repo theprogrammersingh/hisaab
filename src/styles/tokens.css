@@ -84,6 +84,12 @@ small, .small { font-size: 14px; line-height: 22px; }
   font-size: 12px; line-height: 16px; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-muted);
 }
+/* A "Beta" pill next to a feature that still makes mistakes. */
+.beta {
+  display: inline-block; padding: 0 8px; border: 1px solid var(--warning); border-radius: var(--radius-pill);
+  color: var(--warning); font: 700 11px/18px var(--font-sans); letter-spacing: 0.08em; text-transform: uppercase;
+  vertical-align: middle;
+}
 .tagline { font-family: var(--font-mono); font-size: 14px; line-height: 22px; color: var(--ink-muted); }
 
 /* Focus: 2px tie-blue ring with a 2px gap, on everything focusable. */

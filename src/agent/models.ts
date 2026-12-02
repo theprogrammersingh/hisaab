@@ -75,7 +75,7 @@ export const OFFLINE_MODELS: Record<OfflineModelSpec['key'], OfflineModelSpec> =
   functiongemma: {
     key: 'functiongemma',
     id: 'programmersingh/hisaab-functiongemma',
-    name: 'FunctionGemma 270M (Hisaab)',
+    name: 'FunctionGemma 270M, fine-tuned for Hisaab',
     format: 'functiongemma',
     dtype: { webgpu: 'q4f16', wasm: 'q4f16' },
     file: { webgpu: 'model_q4f16.onnx', wasm: 'model_q4f16.onnx' },
@@ -83,12 +83,16 @@ export const OFFLINE_MODELS: Record<OfflineModelSpec['key'], OfflineModelSpec> =
   },
 };
 
-// Qwen until FunctionGemma wins the comparison. To try FunctionGemma before then, set localStorage
-// "hisaab.offlineModel" to "functiongemma" and reload.
+// The fine-tuned FunctionGemma, in beta: smaller and faster than Qwen, but only partly trained so far.
+// To go back to Qwen, set localStorage "hisaab.offlineModel" to "qwen" and reload.
 export function offlineModel(): OfflineModelSpec {
   const chosen = typeof localStorage === 'undefined' ? null : localStorage.getItem('hisaab.offlineModel');
-  return chosen === 'functiongemma' ? OFFLINE_MODELS.functiongemma : OFFLINE_MODELS.qwen;
+  return chosen === 'qwen' ? OFFLINE_MODELS.qwen : OFFLINE_MODELS.functiongemma;
 }
+
+// Shown wherever the offline model is offered, until a fully trained version replaces it.
+export const OFFLINE_BETA_NOTE =
+  "Beta: this model is only partly trained, so it makes lots of mistakes. Check what it adds or deletes, and use Gemini for anything that matters.";
 
 // How a model file appears in the browser cache's URLs: the repo and the file, so two models'
 // files with the same name never get mixed up.
