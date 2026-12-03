@@ -6,8 +6,10 @@ import { useEffect } from 'react';
 // before it is a normal page, so it still scrolls.
 export function useFixedShell(active: boolean) {
   useEffect(() => {
-    document.documentElement.classList.toggle('app-shell', active);
+    // Add, never toggle: prefs saved by older versions have no setupDone, and toggle(name, undefined)
+    // flips the class on, which froze the setup screen.
     if (!active) return;
+    document.documentElement.classList.add('app-shell');
     const viewport = window.visualViewport;
     // iOS scrolls the page up to make room for the keyboard and sometimes leaves it there after the
     // keyboard closes, which pushes the tab bar off the bottom. Put it back once the keyboard is gone.
